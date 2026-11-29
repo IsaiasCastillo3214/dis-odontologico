@@ -1,0 +1,39 @@
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+backend/.venv/
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+
+# Archivos temporales
+*.tmp
+*.temp
