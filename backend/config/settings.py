@@ -21,7 +21,10 @@ load_dotenv(ENV_FILE)
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
-DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+DEBUG = os.getenv(
+    "DJANGO_DEBUG",
+    "False",
+).lower() == "true"
 
 ALLOWED_HOSTS = [
     "127.0.0.1",
@@ -47,8 +50,16 @@ INSTALLED_APPS = [
 
     # Aplicaciones del DIS
     "apps.core.apps.CoreConfig",
+    "apps.accounts.apps.AccountsConfig",
     "apps.organizations.apps.OrganizationsConfig",
 ]
+
+
+# ---------------------------------------------------------
+# MODELO DE USUARIO
+# ---------------------------------------------------------
+
+AUTH_USER_MODEL = "accounts.User"
 
 
 # ---------------------------------------------------------
@@ -110,8 +121,14 @@ DATABASES = {
         "NAME": os.environ["POSTGRES_DB"],
         "USER": os.environ["POSTGRES_USER"],
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
-        "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
-        "PORT": os.getenv("POSTGRES_PORT", "5433"),
+        "HOST": os.getenv(
+            "POSTGRES_HOST",
+            "127.0.0.1",
+        ),
+        "PORT": os.getenv(
+            "POSTGRES_PORT",
+            "5433",
+        ),
     }
 }
 
@@ -199,7 +216,7 @@ REST_FRAMEWORK = {
 
 
 # ---------------------------------------------------------
-# SEGURIDAD WEB BÁSICA
+# SEGURIDAD WEB
 # ---------------------------------------------------------
 
 SECURE_CONTENT_TYPE_NOSNIFF = True

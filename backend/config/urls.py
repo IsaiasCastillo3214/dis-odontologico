@@ -1,5 +1,8 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import (
+    include,
+    path,
+)
 
 
 urlpatterns = [
@@ -10,11 +13,22 @@ urlpatterns = [
 
     path(
         "api/v1/",
-        include("apps.core.urls"),
+        include(
+            "apps.core.urls"
+        ),
     ),
 
     path(
         "api/v1/",
-        include("apps.organizations.urls"),
+        include(
+            "apps.organizations.urls"
+        ),
+    ),
+
+    path(
+        "api/v1/",
+        include(
+            "apps.accounts.urls"
+        ),
     ),
 ]

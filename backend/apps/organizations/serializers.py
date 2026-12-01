@@ -3,8 +3,9 @@ from rest_framework import serializers
 from .models import Branch, Organization
 
 
-class OrganizationSerializer(serializers.ModelSerializer):
-
+class OrganizationSerializer(
+    serializers.ModelSerializer
+):
     class Meta:
         model = Organization
 
@@ -26,9 +27,45 @@ class OrganizationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def validate(self, attrs):
+        """
+        El estado global de una organización solo puede ser
+        modificado por un superusuario de la plataforma.
 
-class BranchSerializer(serializers.ModelSerializer):
+        Esto evita que un administrador de clínica se
+        deshabilite accidentalmente su propia organización.
+        """
 
+        request = self.context.get(
+            "request"
+        )
+
+        if (
+            self.instance
+            and "is_active" in attrs
+            and attrs["is_active"]
+            != self.instance.is_active
+        ):
+            if (
+                not request
+                or not request.user.is_superuser
+            ):
+                raise serializers.ValidationError(
+                    {
+                        "is_active": (
+                            "Solo un administrador global "
+                            "puede cambiar el estado de "
+                            "una organización."
+                        )
+                    }
+                )
+
+        return attrs
+
+
+class BranchSerializer(
+    serializers.ModelSerializer
+):
     class Meta:
         model = Branch
 
@@ -53,19 +90,50 @@ class BranchSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def validate_code(self, value):
+    def validate_code(
+        self,
+        value,
+    ):
         return value.strip().upper()
 
-    def validate(self, attrs):
+    def validate(
+        self,
+        attrs,
+    ):
         organization = attrs.get(
             "organization",
-            getattr(self.instance, "organization", None),
+            (
+                self.instance.organization
+                if self.instance
+                else None
+            ),
         )
 
         code = attrs.get(
             "code",
-            getattr(self.instance, "code", None),
+            (
+                self.instance.code
+                if self.instance
+                else None
+            ),
         )
+
+        # Una sucursal no puede cambiar de organización
+        # después de haber sido creada.
+        if (
+            self.instance
+            and "organization" in attrs
+            and attrs["organization"].pk
+            != self.instance.organization_id
+        ):
+            raise serializers.ValidationError(
+                {
+                    "organization": (
+                        "Una sucursal no puede "
+                        "trasladarse a otra organización."
+                    )
+                }
+            )
 
         if organization and code:
             queryset = Branch.objects.filter(
@@ -82,8 +150,9 @@ class BranchSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "code": (
-                            "Ya existe una sucursal con este "
-                            "código para la organización."
+                            "Ya existe una sucursal "
+                            "con este código para "
+                            "la organización."
                         )
                     }
                 )
