@@ -15,6 +15,49 @@ from .models import (
 )
 
 
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(
+        max_length=150,
+        trim_whitespace=True,
+    )
+
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+
+
+class CurrentUserSerializer(
+    serializers.ModelSerializer
+):
+    has_professional_profile = (
+        serializers.SerializerMethodField()
+    )
+
+    class Meta:
+        model = User
+
+        fields = (
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "is_staff",
+            "is_superuser",
+            "has_professional_profile",
+        )
+
+    def get_has_professional_profile(
+        self,
+        obj,
+    ):
+        return hasattr(
+            obj,
+            "professional_profile",
+        )
+
+
 class UserSummarySerializer(
     serializers.ModelSerializer
 ):
@@ -74,16 +117,84 @@ class RoleSerializer(
         )
 
 
+class MyRoleSerializer(
+    serializers.Serializer
+):
+    code = serializers.CharField()
+
+    name = serializers.CharField()
+
+
+class MyBranchSerializer(
+    serializers.Serializer
+):
+    id = serializers.UUIDField()
+
+    name = serializers.CharField()
+
+    code = serializers.CharField()
+
+    address = serializers.CharField(
+        allow_blank=True,
+    )
+
+    commune = serializers.CharField(
+        allow_blank=True,
+    )
+
+    region = serializers.CharField(
+        allow_blank=True,
+    )
+
+
+class MyOrganizationSerializer(
+    serializers.Serializer
+):
+    membership_id = serializers.UUIDField(
+        allow_null=True,
+    )
+
+    id = serializers.UUIDField()
+
+    name = serializers.CharField()
+
+    legal_name = serializers.CharField(
+        allow_blank=True,
+    )
+
+    tax_id = serializers.CharField()
+
+    email = serializers.EmailField(
+        allow_blank=True,
+    )
+
+    phone = serializers.CharField(
+        allow_blank=True,
+    )
+
+    roles = MyRoleSerializer(
+        many=True,
+    )
+
+    all_branches_access = (
+        serializers.BooleanField()
+    )
+
+    branches = MyBranchSerializer(
+        many=True,
+    )
+
+
 class MembershipReadSerializer(
     serializers.ModelSerializer
 ):
     user = UserSummarySerializer(
-        read_only=True
+        read_only=True,
     )
 
     organization = (
         OrganizationSummarySerializer(
-            read_only=True
+            read_only=True,
         )
     )
 

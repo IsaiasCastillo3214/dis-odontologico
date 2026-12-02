@@ -31,4 +31,11 @@ urlpatterns = [
             "apps.accounts.urls"
         ),
     ),
+
+    path(
+        "api/v1/",
+        include(
+            "apps.professionals.urls"
+        ),
+    ),
 ]

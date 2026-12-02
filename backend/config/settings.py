@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.core.apps.CoreConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.organizations.apps.OrganizationsConfig",
+    "apps.professionals.apps.ProfessionalsConfig",
 ]
 
 

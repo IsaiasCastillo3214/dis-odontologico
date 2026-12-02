@@ -11,7 +11,7 @@ def normalize_role_codes(
     """
     Normaliza códigos de roles.
 
-    Ejemplo:
+    Ejemplos:
     "admin" -> {"ADMIN"}
     ["admin", "dentist"] -> {"ADMIN", "DENTIST"}
     """
@@ -26,14 +26,79 @@ def normalize_role_codes(
     }
 
 
+def get_user_active_memberships(user):
+    """
+    Obtiene las membresías activas del usuario
+    dentro de organizaciones activas.
+    """
+
+    queryset = (
+        Membership.objects
+        .select_related(
+            "user",
+            "organization",
+        )
+        .prefetch_related(
+            "roles",
+            "branches",
+        )
+    )
+
+    if (
+        not user
+        or not user.is_authenticated
+        or not user.is_active
+    ):
+        return queryset.none()
+
+    return queryset.filter(
+        user=user,
+        is_active=True,
+        organization__is_active=True,
+    )
+
+
+def get_membership_accessible_branches(
+    membership,
+):
+    """
+    Obtiene las sucursales activas a las que
+    puede acceder una membresía.
+
+    Si all_branches_access=True, devuelve todas
+    las sucursales activas de la organización.
+    """
+
+    queryset = Branch.objects.filter(
+        organization=membership.organization,
+        is_active=True,
+    )
+
+    if not membership.is_active:
+        return queryset.none()
+
+    if membership.all_branches_access:
+        return queryset.order_by("name")
+
+    return (
+        queryset
+        .filter(
+            pk__in=membership.branches.filter(
+                is_active=True,
+            ).values("pk")
+        )
+        .order_by("name")
+    )
+
+
 def user_has_organization_role(
     user,
     organization: Organization,
     role_codes: str | Iterable[str],
 ) -> bool:
     """
-    Comprueba si un usuario posee alguno de los roles indicados
-    dentro de una organización específica.
+    Comprueba si un usuario posee alguno de los roles
+    indicados dentro de una organización específica.
     """
 
     if not user or not user.is_authenticated:
@@ -130,7 +195,7 @@ def get_user_administered_organizations(
 
     El superusuario puede ver todas.
     Un usuario normal solamente aquellas donde
-    posee un Membership activo con rol ADMIN.
+    posee una membresía activa con rol ADMIN.
     """
 
     queryset = Organization.objects.all()
