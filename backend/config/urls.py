@@ -38,4 +38,11 @@ urlpatterns = [
             "apps.professionals.urls"
         ),
     ),
+
+    path(
+        "api/v1/",
+        include(
+            "apps.appointments.urls"
+        ),
+    ),
 ]
