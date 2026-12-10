@@ -1,20 +1,18 @@
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.accounts.models import Membership
 from apps.core.models import UUIDTimeStampedModel
-from apps.organizations.models import Branch
+from apps.organizations.models import Branch, Organization
 from apps.professionals.models import Professional
 
 
 class ProfessionalSchedule(UUIDTimeStampedModel):
     """
     Horario regular de atención de un profesional
-    en una sucursal determinada.
-
-    Un profesional puede tener varios bloques
-    durante el mismo día, siempre que no se superpongan.
+    en una sucursal.
     """
 
     class Weekday(models.IntegerChoices):
@@ -61,10 +59,6 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
         null=True,
         blank=True,
         verbose_name="Vigente hasta",
-        help_text=(
-            "Déjelo vacío si el horario no tiene "
-            "una fecha de término definida."
-        ),
     )
 
     is_active = models.BooleanField(
@@ -105,9 +99,7 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
                 condition=(
                     Q(valid_until__isnull=True)
                     | Q(
-                        valid_until__gte=F(
-                            "valid_from"
-                        )
+                        valid_until__gte=F("valid_from")
                     )
                 ),
                 name="schedule_valid_until_after_valid_from",
@@ -139,10 +131,7 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
                 "anterior a la fecha de inicio."
             )
 
-        if (
-            self.professional_id
-            and self.branch_id
-        ):
+        if self.professional_id and self.branch_id:
             if not self._professional_can_work_in_branch():
                 errors["branch"] = (
                     "El profesional no tiene una membresía "
@@ -169,12 +158,6 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
             raise ValidationError(errors)
 
     def _professional_can_work_in_branch(self):
-        """
-        Comprueba que el usuario asociado al profesional
-        tenga una membresía activa con rol DENTIST en la
-        organización y acceso a la sucursal.
-        """
-
         memberships = (
             Membership.objects
             .filter(
@@ -201,15 +184,6 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
         return False
 
     def _has_overlapping_schedule(self):
-        """
-        Detecta superposición de horario considerando:
-        - profesional;
-        - sucursal;
-        - día;
-        - horas;
-        - período de vigencia.
-        """
-
         queryset = ProfessionalSchedule.objects.filter(
             professional=self.professional,
             branch=self.branch,
@@ -220,15 +194,10 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
         )
 
         if self.pk:
-            queryset = queryset.exclude(
-                pk=self.pk
-            )
+            queryset = queryset.exclude(pk=self.pk)
 
         for schedule in queryset:
-            existing_end = (
-                schedule.valid_until
-            )
-
+            existing_end = schedule.valid_until
             new_end = self.valid_until
 
             existing_starts_before_new_ends = (
@@ -251,11 +220,7 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
 
     def save(self, *args, **kwargs):
         self.full_clean()
-
-        super().save(
-            *args,
-            **kwargs,
-        )
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return (
@@ -264,4 +229,278 @@ class ProfessionalSchedule(UUIDTimeStampedModel):
             f"{self.get_weekday_display()} "
             f"{self.start_time:%H:%M}-"
             f"{self.end_time:%H:%M}"
+        )
+
+
+class ProfessionalUnavailability(UUIDTimeStampedModel):
+    """
+    Bloqueo o ausencia de un profesional.
+
+    branch=None:
+        afecta todas las sucursales de la organización.
+
+    branch con valor:
+        afecta solamente esa sucursal.
+
+    No afecta automáticamente a otras organizaciones
+    donde trabaje el mismo profesional.
+    """
+
+    class Reason(models.TextChoices):
+        BLOCK = "BLOCK", "Bloqueo de agenda"
+        VACATION = "VACATION", "Vacaciones"
+        MEDICAL_LEAVE = "MEDICAL_LEAVE", "Licencia médica"
+        TRAINING = "TRAINING", "Capacitación"
+        PERSONAL_LEAVE = "PERSONAL_LEAVE", "Permiso"
+        OTHER = "OTHER", "Otro"
+
+    professional = models.ForeignKey(
+        Professional,
+        on_delete=models.PROTECT,
+        related_name="unavailabilities",
+        verbose_name="Profesional",
+    )
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.PROTECT,
+        related_name="professional_unavailabilities",
+        verbose_name="Organización",
+    )
+
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        related_name="professional_unavailabilities",
+        null=True,
+        blank=True,
+        verbose_name="Sucursal",
+        help_text=(
+            "Déjelo vacío para bloquear todas las "
+            "sucursales de esta organización."
+        ),
+    )
+
+    start_at = models.DateTimeField(
+        verbose_name="Inicio del bloqueo",
+    )
+
+    end_at = models.DateTimeField(
+        verbose_name="Término del bloqueo",
+    )
+
+    reason = models.CharField(
+        max_length=30,
+        choices=Reason.choices,
+        default=Reason.BLOCK,
+        verbose_name="Motivo",
+    )
+
+    notes = models.TextField(
+        blank=True,
+        verbose_name="Observación interna",
+        help_text=(
+            "No incluya diagnósticos ni detalles "
+            "médicos sensibles."
+        ),
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Activo",
+    )
+
+    class Meta:
+        ordering = [
+            "start_at",
+            "professional__user__last_name",
+        ]
+
+        verbose_name = "Bloqueo o ausencia"
+        verbose_name_plural = "Bloqueos y ausencias"
+
+        indexes = [
+            models.Index(
+                fields=[
+                    "professional",
+                    "organization",
+                    "start_at",
+                ],
+            ),
+            models.Index(
+                fields=[
+                    "organization",
+                    "branch",
+                    "is_active",
+                ],
+            ),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    end_at__gt=F("start_at")
+                ),
+                name="unavailability_end_after_start",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.start_at and timezone.is_naive(self.start_at):
+            errors["start_at"] = (
+                "Debe indicar una fecha y hora con "
+                "zona horaria."
+            )
+
+        if self.end_at and timezone.is_naive(self.end_at):
+            errors["end_at"] = (
+                "Debe indicar una fecha y hora con "
+                "zona horaria."
+            )
+
+        dates_valid = (
+            self.start_at
+            and self.end_at
+            and timezone.is_aware(self.start_at)
+            and timezone.is_aware(self.end_at)
+        )
+
+        if dates_valid and self.end_at <= self.start_at:
+            errors["end_at"] = (
+                "El término debe ser posterior al inicio."
+            )
+            dates_valid = False
+
+        if self.branch_id and self.organization_id:
+            if self.branch.organization_id != self.organization_id:
+                errors["branch"] = (
+                    "La sucursal no pertenece a "
+                    "la organización seleccionada."
+                )
+
+        if self.is_active:
+            if self.organization_id and not self.organization.is_active:
+                errors["organization"] = (
+                    "La organización se encuentra inactiva."
+                )
+
+            if self.professional_id and not self.professional.is_active:
+                errors["professional"] = (
+                    "El profesional se encuentra inactivo."
+                )
+
+            if self.branch_id and not self.branch.is_active:
+                errors["branch"] = (
+                    "La sucursal se encuentra inactiva."
+                )
+
+            if (
+                self.professional_id
+                and self.organization_id
+                and "branch" not in errors
+                and "organization" not in errors
+                and not self._professional_has_access()
+            ):
+                errors["professional"] = (
+                    "El profesional necesita una membresía "
+                    "activa con rol DENTIST y acceso "
+                    "al ámbito seleccionado."
+                )
+
+            if (
+                dates_valid
+                and self.professional_id
+                and self.organization_id
+                and "professional" not in errors
+                and "organization" not in errors
+                and "branch" not in errors
+                and self._has_overlap()
+            ):
+                errors["start_at"] = (
+                    "Ya existe un bloqueo activo superpuesto "
+                    "para este profesional."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def _professional_has_access(self):
+        memberships = (
+            Membership.objects
+            .filter(
+                user_id=self.professional.user_id,
+                organization_id=self.organization_id,
+                organization__is_active=True,
+                is_active=True,
+                roles__code="DENTIST",
+                roles__is_active=True,
+            )
+            .distinct()
+        )
+
+        if not self.branch_id:
+            return memberships.exists()
+
+        for membership in memberships:
+            if membership.all_branches_access:
+                return True
+
+            if membership.branches.filter(
+                pk=self.branch_id,
+                is_active=True,
+            ).exists():
+                return True
+
+        return False
+
+    def _has_overlap(self):
+        queryset = ProfessionalUnavailability.objects.filter(
+            professional_id=self.professional_id,
+            organization_id=self.organization_id,
+            is_active=True,
+            start_at__lt=self.end_at,
+            end_at__gt=self.start_at,
+        )
+
+        if self.pk:
+            queryset = queryset.exclude(pk=self.pk)
+
+        if self.branch_id:
+            queryset = queryset.filter(
+                Q(branch_id=self.branch_id)
+                | Q(branch__isnull=True)
+            )
+
+        # Si branch es None, el bloqueo es organizacional
+        # y se compara contra todas las sucursales.
+        return queryset.exists()
+
+    def save(self, *args, **kwargs):
+        # Serializa las escrituras por profesional para que
+        # dos solicitudes concurrentes no validen la misma
+        # franja de tiempo simultáneamente.
+        with transaction.atomic():
+            if self.professional_id:
+                Professional.objects.select_for_update().get(
+                    pk=self.professional_id
+                )
+
+            self.full_clean()
+            return super().save(*args, **kwargs)
+
+    def __str__(self):
+        scope = (
+            self.branch.name
+            if self.branch_id
+            else f"Toda {self.organization.name}"
+        )
+
+        return (
+            f"{self.professional.full_name} - "
+            f"{scope} - "
+            f"{self.start_at:%d-%m-%Y %H:%M}"
         )

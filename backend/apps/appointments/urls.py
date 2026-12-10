@@ -1,14 +1,12 @@
-from rest_framework.routers import (
-    DefaultRouter,
-)
+from rest_framework.routers import DefaultRouter
 
 from .views import (
     ProfessionalScheduleViewSet,
+    ProfessionalUnavailabilityViewSet,
 )
 
 
 app_name = "appointments"
-
 
 router = DefaultRouter()
 
@@ -18,5 +16,10 @@ router.register(
     basename="schedule",
 )
 
+router.register(
+    "unavailabilities",
+    ProfessionalUnavailabilityViewSet,
+    basename="unavailability",
+)
 
 urlpatterns = router.urls
