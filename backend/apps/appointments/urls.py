@@ -1,5 +1,10 @@
+
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .availability_views import (
+    ProfessionalAvailabilityView,
+)
 from .views import (
     ProfessionalScheduleViewSet,
     ProfessionalUnavailabilityViewSet,
@@ -22,4 +27,11 @@ router.register(
     basename="unavailability",
 )
 
-urlpatterns = router.urls
+
+urlpatterns = [
+    path(
+        "availability/",
+        ProfessionalAvailabilityView.as_view(),
+        name="professional-availability",
+    ),
+] + router.urls
