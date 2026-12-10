@@ -26,10 +26,7 @@ DEBUG = os.getenv(
     "False",
 ).lower() == "true"
 
-ALLOWED_HOSTS = [
-    "127.0.0.1",
-    "localhost",
-]
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 
 # ---------------------------------------------------------
@@ -37,23 +34,19 @@ ALLOWED_HOSTS = [
 # ---------------------------------------------------------
 
 INSTALLED_APPS = [
-    # Django
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
-    # Terceros
     "rest_framework",
-
-    # Aplicaciones del DIS
     "apps.core.apps.CoreConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.organizations.apps.OrganizationsConfig",
     "apps.professionals.apps.ProfessionalsConfig",
     "apps.appointments.apps.AppointmentsConfig",
+    "apps.patients.apps.PatientsConfig",
 ]
 
 
@@ -123,14 +116,8 @@ DATABASES = {
         "NAME": os.environ["POSTGRES_DB"],
         "USER": os.environ["POSTGRES_USER"],
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
-        "HOST": os.getenv(
-            "POSTGRES_HOST",
-            "127.0.0.1",
-        ),
-        "PORT": os.getenv(
-            "POSTGRES_PORT",
-            "5433",
-        ),
+        "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
+        "PORT": os.getenv("POSTGRES_PORT", "5433"),
     }
 }
 
@@ -172,11 +159,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---------------------------------------------------------
 
 LANGUAGE_CODE = "es-cl"
-
 TIME_ZONE = "America/Santiago"
-
 USE_I18N = True
-
 USE_TZ = True
 
 
@@ -185,12 +169,6 @@ USE_TZ = True
 # ---------------------------------------------------------
 
 STATIC_URL = "static/"
-
-
-# ---------------------------------------------------------
-# PRIMARY KEY
-# ---------------------------------------------------------
-
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
@@ -202,15 +180,12 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
-
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
-
     "DEFAULT_PARSER_CLASSES": [
         "rest_framework.parsers.JSONParser",
     ],
@@ -222,9 +197,6 @@ REST_FRAMEWORK = {
 # ---------------------------------------------------------
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
-
 X_FRAME_OPTIONS = "DENY"
-
 SESSION_COOKIE_HTTPONLY = True
-
 CSRF_COOKIE_HTTPONLY = True

@@ -1,48 +1,13 @@
 from django.contrib import admin
-from django.urls import (
-    include,
-    path,
-)
+from django.urls import include, path
 
 
 urlpatterns = [
-    path(
-        "admin/",
-        admin.site.urls,
-    ),
-
-    path(
-        "api/v1/",
-        include(
-            "apps.core.urls"
-        ),
-    ),
-
-    path(
-        "api/v1/",
-        include(
-            "apps.organizations.urls"
-        ),
-    ),
-
-    path(
-        "api/v1/",
-        include(
-            "apps.accounts.urls"
-        ),
-    ),
-
-    path(
-        "api/v1/",
-        include(
-            "apps.professionals.urls"
-        ),
-    ),
-
-    path(
-        "api/v1/",
-        include(
-            "apps.appointments.urls"
-        ),
-    ),
+    path("admin/", admin.site.urls),
+    path("api/v1/", include("apps.core.urls")),
+    path("api/v1/", include("apps.organizations.urls")),
+    path("api/v1/", include("apps.accounts.urls")),
+    path("api/v1/", include("apps.professionals.urls")),
+    path("api/v1/", include("apps.appointments.urls")),
+    path("api/v1/", include("apps.patients.urls")),
 ]
