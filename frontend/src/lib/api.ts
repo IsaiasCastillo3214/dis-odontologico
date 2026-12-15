@@ -1,4 +1,4 @@
-import type { AuthUser, Availability, Booking, Branch, Clinic, Health, Patient, PatientPayload, Professional } from '../types'
+import type { AuthUser, Availability, Booking, BookingStatusEvent, Branch, Clinic, Health, Patient, PatientPayload, Professional, ProfessionalSchedule, ProfessionalBlock, SchedulePayload, BlockPayload, BlockReasonChoice } from '../types'
 
 const API_BASE = '/api/v1'
 let csrfToken = ''
@@ -196,4 +196,55 @@ export function professionalName(person: Professional): string {
 
 export function clinicBranches(clinic: Clinic): Branch[] {
   return clinic.branches || []
+}
+
+/** Gestiona el flujo operativo de la atención. El backend valida rol, fecha y estado. */
+export async function transitionBooking(id: string, status: string): Promise<Booking> {
+  return request<Booking>(`/bookings/${id}/transition/`, {
+    method: 'POST', body: JSON.stringify({ status }),
+  })
+}
+
+export async function bookingHistory(id: string): Promise<BookingStatusEvent[]> {
+  return request<BookingStatusEvent[]>(`/bookings/${id}/history/`)
+}
+
+
+// Horarios 4.0: rutas administrativas independientes para evitar conflictos
+// con las vistas públicas/solo lectura de appointments ya instaladas.
+export async function schedules(branchId: string, professionalId: string): Promise<ProfessionalSchedule[]> {
+  return request<ProfessionalSchedule[]>(`/schedule-management/schedules/${query({ branch: branchId, professional: professionalId })}`)
+}
+export async function createSchedule(payload: SchedulePayload): Promise<ProfessionalSchedule> {
+  return request<ProfessionalSchedule>('/schedule-management/schedules/', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export async function updateSchedule(id: string, payload: Partial<SchedulePayload>): Promise<ProfessionalSchedule> {
+  return request<ProfessionalSchedule>(`/schedule-management/schedules/${id}/`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
+}
+export async function deactivateSchedule(id: string): Promise<ProfessionalSchedule> {
+  return request<ProfessionalSchedule>(`/schedule-management/schedules/${id}/`, { method: 'DELETE' })
+}
+/** Opciones reales del modelo Django; las etiquetas visibles no son valores válidos. */
+export async function blockReasonChoices(branchId: string): Promise<BlockReasonChoice[]> {
+  return request<BlockReasonChoice[]>(`/schedule-management/block-reasons/${query({ branch: branchId })}`)
+}
+export async function blocks(branchId: string, professionalId: string): Promise<ProfessionalBlock[]> {
+  return request<ProfessionalBlock[]>(`/schedule-management/blocks/${query({ branch: branchId, professional: professionalId })}`)
+}
+export async function createBlock(payload: BlockPayload): Promise<ProfessionalBlock> {
+  return request<ProfessionalBlock>('/schedule-management/blocks/', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export async function updateBlock(id: string, payload: Partial<BlockPayload>): Promise<ProfessionalBlock> {
+  return request<ProfessionalBlock>(`/schedule-management/blocks/${id}/`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
+}
+export async function deactivateBlock(id: string): Promise<ProfessionalBlock> {
+  return request<ProfessionalBlock>(`/schedule-management/blocks/${id}/`, { method: 'DELETE' })
 }

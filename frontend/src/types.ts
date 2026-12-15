@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'agenda' | 'patients'
+export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules'
 
 export type AuthUser = {
   id: string
@@ -66,7 +66,7 @@ export type PatientPayload = {
   is_active: boolean
 }
 
-export type BookingStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED'
+export type BookingStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'ARRIVED' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'NO_SHOW'
 
 export type Booking = {
   id: string
@@ -83,6 +83,11 @@ export type Booking = {
   status_name: string
   administrative_note: string
   cancellation_reason: string
+  arrived_at?: string | null
+  waiting_at?: string | null
+  started_at?: string | null
+  completed_at?: string | null
+  no_show_at?: string | null
 }
 
 export type Slot = {
@@ -101,4 +106,52 @@ export type Health = {
   service: string
   status: string
   database?: string
+}
+
+export type BookingStatusEvent = {
+  id: string
+  from_status: string
+  to_status: BookingStatus
+  changed_by_username: string
+  note: string
+  created_at: string
+}
+
+/** Jornada semanal configurable por sucursal. Lunes=0, domingo=6. */
+export type ProfessionalSchedule = {
+  id: string
+  branch: string
+  professional: string
+  weekday: number
+  start_time: string
+  end_time: string
+  valid_from: string
+  valid_until: string | null
+  is_active: boolean
+}
+
+/** Ausencia, descanso o cierre puntual en la agenda profesional. */
+export type ProfessionalBlock = {
+  id: string
+  branch: string | null
+  professional: string
+  start_at: string
+  end_at: string
+  reason: string
+  notes: string
+  is_active: boolean
+}
+export type SchedulePayload = Omit<ProfessionalSchedule, 'id'>
+/** Valor real almacenado en BD y etiqueta para el selector de motivos. */
+export type BlockReasonChoice = { value: string; label: string }
+
+export type BlockPayload = {
+  branch: string
+  professional: string
+  date: string
+  start_time: string
+  end_time: string
+  reason: string
+  notes: string
+  is_active?: boolean
 }

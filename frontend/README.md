@@ -1,96 +1,39 @@
-# DIS Odontológico · Frontend fase 1 · Agenda 2.0
+# DIS Odontológico · Agenda 3.0
 
-Frontend React 19 + TypeScript + Vite + Tailwind CSS 4 para el backend Django REST Framework existente.
+Frontend React + TypeScript + Vite + Tailwind CSS, compatible con la Agenda 2.0. Conserva las pantallas de **Dashboard, Agenda día/semana/mes/listado, Pacientes** y añade **Atenciones del día**.
 
-## Funcionalidades entregadas
+## Agenda 3.0
 
-- Login real con sesión Django, cookies y token CSRF.
-- Panel principal: indicadores y citas obtenidas **directamente de la API**.
-- Selector de clínica y sucursal limitado a `GET /api/v1/my-organizations/`.
-- **Agenda 2.0:** vistas de día, semana, mes y listado general, con navegación por períodos.
-- Vista semanal: citas de lunes a domingo, agrupadas por día y acceso directo a cada reserva.
-- Vista mensual: calendario completo, indicadores de citas y detalle al seleccionar día o reserva.
-- Listado general: búsqueda por paciente o profesional, filtros de estado y fechas, paginación de 20 resultados.
-- Filtro por odontólogo y opción para mostrar u ocultar reservas canceladas.
-- Vista diaria: línea horaria por profesional y disponibilidad real por bloques de 30 minutos.
-- Crear, confirmar, reprogramar y cancelar reservas.
-- Listar, buscar, crear y editar pacientes en la sucursal (sin editar asociaciones de sucursales).
-- Componentes responsivos y controles de estados de carga, errores y ausencia de datos.
-- Fechas y horas de las reservas interpretadas con zona horaria **America/Santiago**.
+- Vista operacional con tablero: **Por llegar → Recepción y espera → En atención → Cerradas**.
+- Estados: `SCHEDULED`, `CONFIRMED`, `ARRIVED`, `WAITING`, `IN_PROGRESS`, `COMPLETED`, `NO_SHOW`, `CANCELLED`.
+- Métricas por estado, filtros por profesional y paciente, navegación de fechas y detalle de cada cita.
+- Acciones contextualizadas según rol: Recepción registra llegada/espera/ausencia; Odontólogo inicia/finaliza **sus citas**; ADMIN/superusuario supervisa las transiciones.
+- Consulta del historial de transiciones en el detalle de la cita.
+- El servidor valida todos los permisos, estados y fechas, incluso si se manipula el frontend.
 
-## Instalación en tu proyecto
+## Compatibilidad
 
-1. Haz un respaldo de la carpeta `C:\Annularity\dis-odontologico\frontend` que ya tienes.
-2. Copia la **carpeta `frontend` del ZIP** a `C:\Annularity\dis-odontologico\`, fusionando o reemplazando los archivos del frontend. No reemplaces `backend`, `.env` principal, `compose.yaml`, ni tu base de datos.
-3. Desde PowerShell:
+**Requiere instalar simultáneamente los archivos modificados del backend**, ejecutar `python manage.py makemigrations bookings` y `python manage.py migrate` antes de abrir Agenda 3.0. NO basta con reemplazar el frontend.
 
-```powershell
-cd C:\Annularity\dis-odontologico\frontend
-npm install
-npm run dev
+Se reutilizan los endpoints existentes de Django y se agregan:
+
+```http
+POST /api/v1/bookings/{uuid}/transition/     {"status":"ARRIVED"}
+GET  /api/v1/bookings/{uuid}/history/
 ```
 
-4. Asegúrate de que Django esté ejecutándose en otra consola:
+La disponibilidad y la exclusión de PostgreSQL mantienen ocupados los horarios con estados `SCHEDULED`, `CONFIRMED`, `ARRIVED`, `WAITING`, `IN_PROGRESS`, `COMPLETED`; `NO_SHOW` y `CANCELLED` no bloquean nuevos intervalos. Una reserva **completada** sigue reservando su horario para preservar el historial, sin admitir reprogramación.
 
-```powershell
-cd C:\Annularity\dis-odontologico\backend
-.\.venv\Scripts\Activate.ps1
-python manage.py runserver
-```
+La atención sólo puede marcarse a partir del día de su cita (hora local `America/Santiago`). La inasistencia sólo puede registrarse a partir de la hora prevista. Por eso la cita de prueba del **11/01/2027** no permitirá registrar llegada antes de esa fecha. Es deliberado, para evitar estados ficticios en producción.
 
-5. Abre `http://127.0.0.1:5173/` e inicia sesión con un usuario del DIS.
+## Instalación
 
-La primera página de inicio de sesión no utiliza datos de demostración: se conecta realmente a Django.
+Consulta `LEEME_INSTALACION.md` en el ZIP para las instrucciones completas de respaldo, copiado, migración, tests y arranque en Windows 11.
 
-### Docker Compose
+## Importante para seguridad y privacidad
 
-Si ejecutas **frontend y backend dentro de Docker Compose**, crea `frontend/.env.local` con:
+No incluir diagnósticos, antecedentes clínicos, RUT u otra información sensible en las notas administrativas ni en las observaciones de transición. El historial guarda actor/fecha/estado, no reemplaza la futura ficha clínica ni su auditoría especializada.
 
-```env
-VITE_API_PROXY_TARGET=http://backend:8000
-```
+## Validación
 
-y ejecuta `docker compose up --build`. Para frontend en Windows y backend en Windows, deja el valor por defecto `http://127.0.0.1:8000`.
-
-## Notas de integración
-
-- Autenticación: `/api/v1/auth/csrf/`, `/api/v1/auth/login/`, `/api/v1/auth/me/`, `/api/v1/auth/logout/`.
-- Clínicas: `/api/v1/my-organizations/`.
-- Profesionales: `/api/v1/professionals/?branch=...`.
-- Pacientes: `/api/v1/patients/` (GET/POST/PATCH).
-- Reservas: `/api/v1/bookings/` (GET/POST/PATCH, acciones `confirm` y `cancel`).
-- Disponibilidad: `/api/v1/availability/`.
-- Vite redirige `/api` a Django en **el servidor de desarrollo**, evitando CORS entre los puertos 5173 y 8000. Para solicitudes locales permitidas desde `127.0.0.1:5173` o `localhost:5173`, el proxy adapta `Origin` a Django sin deshabilitar la validación del token CSRF. Este comportamiento no debe utilizarse como sustituto de una configuración segura de producción.
-- En producción debes servir ambos bajo un mismo origen seguro o configurar proxy, HTTPS y CSRF según tu arquitectura. El proxy de desarrollo **no es una configuración de producción**.
-- Los módulos Caja, Laboratorio, Reportes y Administración se muestran como futuros, sin aparentar funcionalidad que aún no existe.
-- El nuevo estado «En atención / Finalizada» se incorporará cuando se implemente Agenda etapa 5 en el backend.
-
-## Prueba rápida con datos actuales
-
-1. Ingresa con el usuario de recepción que tiene acceso a Clínica Dental Demo.
-2. Elige Sucursal Central.
-3. Ve a **Agenda clínica** y selecciona la fecha **11/01/2027**.
-4. Cambia entre **Día**, **Semana**, **Mes** y **Listado**. El listado también permite ver citas de fechas anteriores y futuras.
-5. En **Día**, elige el profesional Juan Ruiz y verifica los horarios libres.
-6. Abre **Nueva reserva** y elige un paciente habilitado de Sucursal Central.
-7. Crea, confirma, reprograma y cancela una cita de prueba. Verifica su estado en las cuatro vistas.
-
-## Alcance y escalabilidad
-
-Las vistas semanal, mensual y de listado general funcionan **sin cambios en Django**: obtienen las reservas accesibles de la sucursal mediante `GET /api/v1/bookings/?branch=...` y las agrupan en el navegador. El cliente usa la paginación existente (100 registros por página, hasta 100 páginas) y mantiene caché mientras se navega entre fechas. Después de crear, confirmar, reprogramar o cancelar, actualiza los datos del servidor.
-
-En producción con más de 10.000 citas en una sucursal, se recomienda incorporar filtros `start_date` y `end_date` en el backend, paginación por servidor y estadísticas agregadas. Esta entrega está orientada al uso inicial del proyecto.
-
-**Nota de validación:** se comprobó la sintaxis de todos los archivos TypeScript y TSX. No fue posible descargar dependencias ni ejecutar `npm run build` en el entorno de preparación (registro de npm sin acceso). La compilación final y las pruebas conectadas se deben efectuar en el equipo con el backend Django encendido.
-
-## Commit sugerido
-
-```bash
-git add frontend
-git commit -m "feat: modernizar agenda con vistas diaria, semanal, mensual y listado"
-git push
-```
-
-## Nota de privacidad
-
-No registres información clínica sensible en las notas administrativas de reservas. El servidor Django mantiene la verificación de acceso por organización y sucursal.
+Se completó validación estática y de sintaxis de Python y archivos TSX/TS. No se pudo instalar dependencias npm ni ejecutar Django/las migraciones en el entorno de creación. Debes correr `python manage.py test apps.bookings` y `npm run build` en tu equipo antes de marcar el ticket como completado.

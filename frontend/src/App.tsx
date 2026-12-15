@@ -5,15 +5,19 @@ import {
   CreditCard, FileBarChart2, FlaskConical, HeartPulse, LayoutDashboard, LoaderCircle,
   LogOut, Menu, MoreHorizontal, Plus, RefreshCcw, Search, Settings2, ShieldCheck,
   Stethoscope, UserRound, UsersRound, X, MapPin, Building2, AlertCircle, CircleCheck, List,
+  ClipboardCheck, History,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import * as api from './lib/api'
 import { addDays, addMonths, chileToday, dateChile, dateObject, fullDate, initials, shortDate, timeChile, weekDates } from './lib/format'
-import type { AuthUser, Availability, Booking, Branch, Clinic, Patient, Professional, Slot, View } from './types'
+import type { AuthUser, Availability, Booking, BookingStatus, BookingStatusEvent, Branch, Clinic, Patient, Professional, Slot, View } from './types'
 import PatientModal from './components/PatientModal'
 import BookingModal from './components/BookingModal'
 import Modal from './components/Modal'
 import AgendaViews, { type AgendaMode } from './components/AgendaViews'
+import FlowBoard from './components/FlowBoard'
+import ScheduleManager from './components/ScheduleManager'
+import { BOOKING_STATUS_LABELS, BOOKING_STATUS_CLASSES, availableFlowActions, type FlowTarget } from './lib/bookingFlow' 
 
 type Toast = { message: string; kind: 'success' | 'error' }
 type BookingForm = { booking?: Booking; date?: string; professional?: string; slot?: Slot }
@@ -22,19 +26,18 @@ const TODAY = chileToday()
 const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'dashboard', label: 'Panel principal', icon: LayoutDashboard },
   { id: 'agenda', label: 'Agenda clínica', icon: CalendarDays },
+  { id: 'flow', label: 'Atenciones del día', icon: ClipboardCheck },
   { id: 'patients', label: 'Pacientes', icon: UsersRound },
+  { id: 'schedules', label: 'Horarios profesionales', icon: Settings2 },
 ]
 const nextItems: { label: string; icon: LucideIcon }[] = [
   { label: 'Caja y pagos', icon: CreditCard },
   { label: 'Laboratorio', icon: FlaskConical },
   { label: 'Reportes', icon: FileBarChart2 },
-  { label: 'Administración', icon: Settings2 },
 ]
 
 function statusInfo(booking: Booking) {
-  if (booking.status === 'CONFIRMED') return { name: 'Confirmada', className: 'status-confirmed' }
-  if (booking.status === 'SCHEDULED') return { name: 'Agendada', className: 'status-scheduled' }
-  return { name: 'Cancelada', className: 'status-cancelled' }
+  return { name: BOOKING_STATUS_LABELS[booking.status], className: BOOKING_STATUS_CLASSES[booking.status] }
 }
 
 function Avatar({ name, size = 'normal' }: { name: string; size?: 'normal' | 'large' }) {
@@ -94,7 +97,7 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           </form>
           <div className="login-footnote"><ShieldCheck size={17} /> Conexión protegida por tu sesión de Django.</div>
         </div>
-        <div className="login-version">DIS Odontológico · Agenda 2.0</div>
+        <div className="login-version">DIS Odontológico · Agenda 4.0</div>
       </div>
     </div>
   )
@@ -129,6 +132,8 @@ function App() {
   const [bookingForm, setBookingForm] = useState<BookingForm | null>(null)
   const [patientForm, setPatientForm] = useState<Patient | 'new' | null>(null)
   const [detail, setDetail] = useState<Booking | null>(null)
+  const [history, setHistory] = useState<BookingStatusEvent[]>([])
+  const [historyError, setHistoryError] = useState('')
   const [busyAction, setBusyAction] = useState(false)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -136,6 +141,18 @@ function App() {
 
   const clinic = useMemo(() => clinics.find((c) => c.id === clinicId), [clinics, clinicId])
   const branch = useMemo(() => clinic?.branches.find((b) => b.id === branchId), [clinic, branchId])
+
+  useEffect(() => {
+    let ignore = false
+    setHistory([])
+    setHistoryError('')
+    if (detail) {
+      api.bookingHistory(detail.id)
+        .then((items) => { if (!ignore) setHistory(items) })
+        .catch((error: unknown) => { if (!ignore) setHistoryError(error instanceof Error ? error.message : 'No se pudo cargar la bitácora.') })
+    }
+    return () => { ignore = true }
+  }, [detail?.id])
 
   useEffect(() => {
     let ignore = false
@@ -241,7 +258,7 @@ function App() {
       setWorkspaceError('')
       setOverviewError('')
       const tasks: Promise<unknown>[] = [loadDirectory()]
-      if (view === 'dashboard' || (view === 'agenda' && agendaMode === 'day')) tasks.push(loadBookings())
+      if (view === 'dashboard' || view === 'flow' || (view === 'agenda' && agendaMode === 'day')) tasks.push(loadBookings())
       // Después de cada cambio, invalidamos explícitamente la caché de la sucursal.
       if (branchId && (overview?.branchId === branchId || (view === 'agenda' && agendaMode !== 'day'))) {
         tasks.push(api.allBookings(branchId).then((data) => setOverview({ branchId, ...data })))
@@ -293,6 +310,19 @@ function App() {
     } finally { setBusyAction(false) }
   }
 
+  async function flowAction(booking: Booking, target: FlowTarget) {
+    if (busyAction) return
+    setBusyAction(true)
+    try {
+      await api.transitionBooking(booking.id, target)
+      setDetail(null)
+      showToast(`Atención actualizada: ${BOOKING_STATUS_LABELS[target]}.`)
+      await refreshAll()
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'No fue posible cambiar el estado de atención.', 'error')
+    } finally { setBusyAction(false) }
+  }
+
   async function handleLogout() {
     try {
       await api.logout()
@@ -311,9 +341,15 @@ function App() {
   const q = search.trim().toLocaleLowerCase('es-CL')
   const filteredPatients = patients.filter((p) => `${p.full_name} ${p.document_number} ${p.email} ${p.phone}`.toLocaleLowerCase('es-CL').includes(q))
   const currentRole = clinic?.roles?.map((r) => r.name).join(' · ') || (user.is_superuser ? 'Administrador global' : 'Personal clínico')
+  const roleCodes = new Set(clinic?.roles?.map((role) => role.code) || [])
+  const isAdmin = user.is_superuser || roleCodes.has('ADMIN')
+  const flowRoles = {
+    reception: isAdmin || roleCodes.has('RECEPTION'),
+    clinical: isAdmin || roleCodes.has('DENTIST'),
+  }
 
-  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : 'Pacientes'
-  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : 'Directorio de pacientes'
+  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : 'Pacientes'
+  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : 'Directorio de pacientes'
 
   return (
     <div className="app-shell">
@@ -323,7 +359,7 @@ function App() {
         <div className="sidebar-middle">
           <div className="sidebar-group-label">ESPACIO DE TRABAJO</div>
           <nav aria-label="Navegación principal" className="nav-list">
-            {navItems.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
+            {navItems.filter(({id}) => id !== 'schedules' || isAdmin).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
           </nav>
           <div className="sidebar-group-label sidebar-group-spaced">PRÓXIMAMENTE</div>
           <div className="nav-list">
@@ -371,7 +407,7 @@ function App() {
                   <section className="surface quick-section"><div className="surface-head"><div><p className="eyebrow">ACCESOS RÁPIDOS</p><h3>¿Qué hacemos hoy?</h3></div></div><div className="quick-actions">
                     <button type="button" onClick={() => setBookingForm({ date })}><span className="quick-icon purple"><CalendarClock size={21} /></span><span><strong>Agendar una cita</strong><small>Buscar disponibilidad</small></span><ChevronRight size={17} /></button>
                     <button type="button" onClick={() => setPatientForm('new')}><span className="quick-icon green"><UserRound size={21} /></span><span><strong>Registrar paciente</strong><small>Crear ficha administrativa</small></span><ChevronRight size={17} /></button>
-                    <button type="button" onClick={() => setView('patients')}><span className="quick-icon blue"><ClipboardList size={21} /></span><span><strong>Consultar pacientes</strong><small>Buscar en el directorio</small></span><ChevronRight size={17} /></button>
+                    <button type="button" onClick={() => setView('flow')}><span className="quick-icon blue"><ClipboardCheck size={21} /></span><span><strong>Gestionar atenciones</strong><small>Recepción y sala de espera</small></span><ChevronRight size={17} /></button>
                   </div><div className="quick-tip"><CircleHelp size={17} /><span>Las citas y pacientes se consultan en tiempo real desde Django.</span></div></section>
                 </div>
               </>}
@@ -421,6 +457,18 @@ function App() {
                   {(showCancelled ? bookings : activeBookings).length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Horario</th><th>Paciente</th><th>Profesional</th><th>Estado</th><th></th></tr></thead><tbody>{(showCancelled ? bookings : activeBookings).map((b) => <tr key={b.id}><td className="td-time">{timeChile(b.start_at)} – {timeChile(b.end_at)}</td><td><div className="table-person"><Avatar name={b.patient_name} /><strong>{b.patient_name}</strong></div></td><td>{b.professional_name}</td><td><StatusPill booking={b} /></td><td><button className="icon-button" title="Ver cita" onClick={() => setDetail(b)}><MoreHorizontal size={20} /></button></td></tr>)}</tbody></table></div> : <MiniEmpty icon={CalendarClock} title="Sin reservas para este día" text="Las reservas aparecerán aquí al registrarlas." />}</section>}
               </>}
 
+              {view === 'flow' && <FlowBoard
+                date={date} setDate={setDate} bookings={bookings} professionals={professionals}
+                loading={loadingData} busy={busyAction} roles={flowRoles}
+                onOpen={setDetail} onTransition={(booking, target) => { void flowAction(booking, target) }}
+                onRefresh={() => { void refreshAll() }}
+              />}
+
+              {view === 'schedules' && isAdmin && <ScheduleManager
+                branchId={branchId} branchName={branch.name} professionals={professionals}
+                onUpdated={() => { setSlots(null); setOverview(null); setOverviewRevision((n) => n + 1) }}
+              />}
+
               {view === 'patients' && <>
                 <div className="page-heading"><div><p className="eyebrow">DIRECTORIO CLÍNICO</p><h2>Personas primero.</h2><p>Consulta y actualiza la información administrativa de tus pacientes.</p></div><button type="button" className="btn btn-primary" onClick={() => setPatientForm('new')}><Plus size={18} /> Nuevo paciente</button></div>
                 <section className="surface patients-surface"><div className="patients-header"><div><h3>Pacientes registrados <span>{patientTotal}</span></h3><p>Pacientes asociados a {branch.name}</p></div><div className="search-input"><Search size={18} /><input type="search" aria-label="Buscar pacientes" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre, RUT o correo…" /></div></div>
@@ -428,7 +476,7 @@ function App() {
               </>}
             </>
           )}
-          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Agenda 2.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
+          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Agenda 4.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
         </main>
       </div>
 
@@ -436,7 +484,32 @@ function App() {
 
       {bookingForm && branch && <BookingModal branch={branch} professionals={professionals} patients={patients} booking={bookingForm.booking} initialDate={bookingForm.date} initialProfessional={bookingForm.professional} initialSlot={bookingForm.slot} onClose={() => setBookingForm(null)} onSaved={afterBookingSaved} />}
       {patientForm && branch && clinic && <PatientModal patient={patientForm === 'new' ? undefined : patientForm} organizationId={clinic.id} branch={branch} onClose={() => setPatientForm(null)} onSaved={afterPatientSaved} />}
-      {detail && <Modal title="Detalle de la cita" eyebrow="Reserva odontológica" onClose={() => setDetail(null)}><div className="booking-detail"><div className="booking-detail-person"><Avatar name={detail.patient_name} size="large" /><div><strong>{detail.patient_name}</strong><span><StatusPill booking={detail} /></span></div></div><DetailLine icon={Clock3} label="Horario" value={`${dateChile(detail.start_at)} · ${timeChile(detail.start_at)}–${timeChile(detail.end_at)}`} /><DetailLine icon={Stethoscope} label="Profesional" value={detail.professional_name} /><DetailLine icon={MapPin} label="Sucursal" value={detail.branch_name} />{detail.administrative_note && <DetailLine icon={ClipboardList} label="Nota administrativa" value={detail.administrative_note} />}{detail.status === 'CANCELLED' && detail.cancellation_reason && <DetailLine icon={ArrowDownLeft} label="Motivo de cancelación" value={detail.cancellation_reason} />}</div><div className="modal-actions detail-actions"><button className="btn btn-secondary" type="button" onClick={() => setDetail(null)}>Cerrar</button>{detail.status !== 'CANCELLED' && <><button className="btn btn-danger-subtle" type="button" disabled={busyAction} onClick={() => { void bookingAction('cancel', detail) }}>Cancelar cita</button><button className="btn btn-secondary" type="button" onClick={() => { setBookingForm({ booking: detail, date: detail.start_at.slice(0, 10) }); setDetail(null) }}>Reprogramar</button>{detail.status === 'SCHEDULED' && <button className="btn btn-primary" type="button" disabled={busyAction} onClick={() => { void bookingAction('confirm', detail) }}><CheckCircle2 size={17} /> Confirmar</button>}</>}</div></Modal>}
+      {detail && <Modal title="Detalle de la cita" eyebrow="Reserva odontológica" onClose={() => setDetail(null)}>
+        <div className="booking-detail">
+          <div className="booking-detail-person"><Avatar name={detail.patient_name} size="large" /><div><strong>{detail.patient_name}</strong><span><StatusPill booking={detail} /></span></div></div>
+          <DetailLine icon={Clock3} label="Horario" value={`${dateChile(detail.start_at)} · ${timeChile(detail.start_at)}–${timeChile(detail.end_at)}`} />
+          <DetailLine icon={Stethoscope} label="Profesional" value={detail.professional_name} />
+          <DetailLine icon={MapPin} label="Sucursal" value={detail.branch_name} />
+          {detail.administrative_note && <DetailLine icon={ClipboardList} label="Nota administrativa" value={detail.administrative_note} />}
+          {detail.status === 'CANCELLED' && detail.cancellation_reason && <DetailLine icon={ArrowDownLeft} label="Motivo de cancelación" value={detail.cancellation_reason} />}
+          <div className="flow-history"><h4><History size={17} /> Historial de movimientos</h4>
+            {historyError ? <small className="flow-history-error">{historyError}</small> : !history.length ? <small>Cargando movimientos o sin registros previos.</small> :
+              <div className="flow-history-events">{history.map((event) => <div key={event.id} className="flow-history-event"><span className="flow-history-dot" /><div><strong>{BOOKING_STATUS_LABELS[event.to_status] || event.to_status}</strong><small>{dateChile(event.created_at)} · {timeChile(event.created_at)} · {event.changed_by_username}</small></div></div>)}</div>}
+          </div>
+        </div>
+        <div className="modal-actions detail-actions">
+          <button className="btn btn-secondary" type="button" onClick={() => setDetail(null)}>Cerrar</button>
+          {flowRoles.reception && (detail.status === 'SCHEDULED' || detail.status === 'CONFIRMED' || detail.status === 'ARRIVED' || detail.status === 'WAITING') && <>
+            <button className="btn btn-danger-subtle" type="button" disabled={busyAction} onClick={() => { void bookingAction('cancel', detail) }}>Cancelar cita</button>
+            {(detail.status === 'SCHEDULED' || detail.status === 'CONFIRMED') && <button className="btn btn-secondary" type="button" onClick={() => { setBookingForm({ booking: detail, date: detail.start_at.slice(0, 10) }); setDetail(null) }}>Reprogramar</button>}
+            {detail.status === 'SCHEDULED' && <button className="btn btn-primary" type="button" disabled={busyAction} onClick={() => { void bookingAction('confirm', detail) }}><CheckCircle2 size={17} /> Confirmar</button>}
+          </>}
+          {availableFlowActions(detail, flowRoles).map((action) => <button key={action.target} className={`btn ${action.target === 'NO_SHOW' ? 'btn-danger-subtle' : 'btn-primary'}`} type="button" disabled={busyAction} onClick={() => {
+            if (action.target === 'NO_SHOW' && !window.confirm(`¿Marcar como ausente a ${detail.patient_name}?`)) return
+            void flowAction(detail, action.target)
+          }}>{action.label}</button>)}
+        </div>
+      </Modal>}
     </div>
   )
 }

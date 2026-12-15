@@ -138,6 +138,10 @@ def calculate_base_availability(
             status__in=(
                 Appointment.Status.SCHEDULED,
                 Appointment.Status.CONFIRMED,
+                Appointment.Status.ARRIVED,
+                Appointment.Status.WAITING,
+                Appointment.Status.IN_PROGRESS,
+                Appointment.Status.COMPLETED,
             ),
             start_at__lt=search_until,
             end_at__gt=search_from,

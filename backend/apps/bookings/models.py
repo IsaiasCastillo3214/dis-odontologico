@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.core.exceptions import ValidationError
@@ -22,6 +24,11 @@ class Appointment(UUIDTimeStampedModel):
         SCHEDULED = "SCHEDULED", "Agendada"
         CONFIRMED = "CONFIRMED", "Confirmada"
         CANCELLED = "CANCELLED", "Cancelada"
+        ARRIVED = "ARRIVED", "Llegó a recepción"
+        WAITING = "WAITING", "En sala de espera"
+        IN_PROGRESS = "IN_PROGRESS", "En atención"
+        COMPLETED = "COMPLETED", "Finalizada"
+        NO_SHOW = "NO_SHOW", "Inasistencia"
 
     branch = models.ForeignKey(
         Branch, on_delete=models.PROTECT, related_name="bookings",
@@ -48,6 +55,11 @@ class Appointment(UUIDTimeStampedModel):
     cancellation_reason = models.CharField(
         max_length=250, blank=True, verbose_name="Motivo de cancelación",
     )
+    arrived_at = models.DateTimeField(null=True, blank=True, verbose_name="Llegada")
+    waiting_at = models.DateTimeField(null=True, blank=True, verbose_name="Ingreso a espera")
+    started_at = models.DateTimeField(null=True, blank=True, verbose_name="Inicio de atención")
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name="Fin de atención")
+    no_show_at = models.DateTimeField(null=True, blank=True, verbose_name="Registro de inasistencia")
     created_by = models.ForeignKey(
         "accounts.User", on_delete=models.PROTECT,
         related_name="bookings_created", verbose_name="Creada por",
@@ -76,7 +88,9 @@ class Appointment(UUIDTimeStampedModel):
                         RangeOperators.OVERLAPS,
                     ),
                 ],
-                condition=Q(status__in=["SCHEDULED", "CONFIRMED"]),
+                condition=Q(status__in=[
+                    "SCHEDULED", "CONFIRMED", "ARRIVED", "WAITING", "IN_PROGRESS", "COMPLETED"
+                ]),
             ),
         ]
 
@@ -104,3 +118,24 @@ class Appointment(UUIDTimeStampedModel):
 
     def __str__(self):
         return f"{self.patient.full_name} — {self.start_at:%d-%m-%Y %H:%M} — {self.get_status_display()}"
+
+
+class AppointmentStatusEvent(models.Model):
+    """Bitácora inmutable de transiciones administrativas; no guarda diagnósticos."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    appointment = models.ForeignKey(
+        Appointment, on_delete=models.PROTECT, related_name="status_events",
+    )
+    from_status = models.CharField(max_length=12, blank=True)
+    to_status = models.CharField(max_length=12, choices=Appointment.Status.choices)
+    changed_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, related_name="booking_status_events",
+    )
+    note = models.CharField(max_length=250, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["appointment", "created_at"])]
+        verbose_name = "Cambio de estado de cita"
+        verbose_name_plural = "Historiales de estado de citas"

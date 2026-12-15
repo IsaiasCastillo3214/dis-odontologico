@@ -15,7 +15,37 @@ from apps.appointments.availability import (
 from apps.patients.models import PatientBranch
 from apps.professionals.models import Professional
 
-from .models import Appointment
+from .models import Appointment, AppointmentStatusEvent
+
+
+ACTIVE_STATUSES = (
+    Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED,
+    Appointment.Status.ARRIVED, Appointment.Status.WAITING,
+    Appointment.Status.IN_PROGRESS, Appointment.Status.COMPLETED,
+)
+
+# Ningún estado terminal puede volver a atenderse ni reactivarse.
+FLOW_TRANSITIONS = {
+    Appointment.Status.SCHEDULED: {
+        Appointment.Status.CONFIRMED, Appointment.Status.ARRIVED,
+        Appointment.Status.NO_SHOW, Appointment.Status.CANCELLED,
+    },
+    Appointment.Status.CONFIRMED: {
+        Appointment.Status.ARRIVED, Appointment.Status.NO_SHOW,
+        Appointment.Status.CANCELLED,
+    },
+    Appointment.Status.ARRIVED: {
+        Appointment.Status.WAITING, Appointment.Status.IN_PROGRESS,
+        Appointment.Status.CANCELLED,
+    },
+    Appointment.Status.WAITING: {
+        Appointment.Status.IN_PROGRESS, Appointment.Status.CANCELLED,
+    },
+    Appointment.Status.IN_PROGRESS: {Appointment.Status.COMPLETED},
+    Appointment.Status.COMPLETED: set(),
+    Appointment.Status.NO_SHOW: set(),
+    Appointment.Status.CANCELLED: set(),
+}
 
 
 def _validate_scope(patient, professional, branch):
@@ -68,7 +98,7 @@ def _validate_slot(professional, branch, start_at, end_at, exclude_id=None):
         professional=professional,
         start_at__lt=end_at,
         end_at__gt=start_at,
-        status__in=(Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED),
+        status__in=ACTIVE_STATUSES,
     )
     if exclude_id is not None:
         occupied = occupied.exclude(pk=exclude_id)
@@ -106,6 +136,10 @@ def create_booking(*, patient, professional, branch, start_at, end_at, created_b
                 administrative_note=administrative_note,
             )
             _save_with_validation(booking)
+            AppointmentStatusEvent.objects.create(
+                appointment=booking, from_status="", to_status=booking.status,
+                changed_by=created_by,
+            )
             return booking
     except IntegrityError as exc:
         _conflict_to_api_error(exc)
@@ -118,8 +152,8 @@ def reschedule_booking(*, booking, start_at, end_at, administrative_note=None):
             booking = Appointment.objects.select_for_update().select_related(
                 "patient", "professional", "professional__user", "branch", "branch__organization"
             ).get(pk=booking.pk)
-            if booking.status == Appointment.Status.CANCELLED:
-                raise ValidationError({"status": "No se puede reprogramar una cita cancelada."})
+            if booking.status not in (Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED):
+                raise ValidationError({"status": "Solo se reprograman citas agendadas o confirmadas."})
             _validate_scope(booking.patient, booking.professional, booking.branch)
             _validate_slot(
                 booking.professional, booking.branch, start_at, end_at,
@@ -135,20 +169,41 @@ def reschedule_booking(*, booking, start_at, end_at, administrative_note=None):
         _conflict_to_api_error(exc)
 
 
-def change_booking_status(*, booking, target, cancellation_reason=""):
+def change_booking_status(*, booking, target, changed_by, cancellation_reason="", note=""):
+    """Transición atómica y auditada; impide dobles escrituras y saltos inválidos."""
     with transaction.atomic():
+        # Bloqueo uniforme: mismo orden para altas, reprogramaciones y cambios de estado.
         Professional.objects.select_for_update().get(pk=booking.professional_id)
-        booking = Appointment.objects.select_for_update().get(pk=booking.pk)
+        booking = Appointment.objects.select_for_update().select_related(
+            "professional", "branch", "branch__organization"
+        ).get(pk=booking.pk)
+        previous = booking.status
+        if target not in FLOW_TRANSITIONS.get(previous, set()):
+            raise ValidationError({"status": "No es posible realizar ese cambio desde el estado actual."})
+
+        now = timezone.now()
+        operational = {
+            Appointment.Status.ARRIVED: "arrived_at",
+            Appointment.Status.WAITING: "waiting_at",
+            Appointment.Status.IN_PROGRESS: "started_at",
+            Appointment.Status.COMPLETED: "completed_at",
+            Appointment.Status.NO_SHOW: "no_show_at",
+        }
+        if target in operational:
+            today = now.astimezone(ZoneInfo(settings.TIME_ZONE)).date()
+            booking_day = booking.start_at.astimezone(ZoneInfo(settings.TIME_ZONE)).date()
+            if today < booking_day:
+                raise ValidationError({"status": "No se puede registrar la atención antes del día de la cita."})
+            if target == Appointment.Status.NO_SHOW and now < booking.start_at:
+                raise ValidationError({"status": "Solo se marca inasistencia desde la hora de la cita."})
+            setattr(booking, operational[target], now)
+
+        booking.status = target
         if target == Appointment.Status.CANCELLED:
-            if booking.status == Appointment.Status.CANCELLED:
-                raise ValidationError({"status": "La cita ya está cancelada."})
-            booking.status = target
             booking.cancellation_reason = cancellation_reason.strip()
-        elif target == Appointment.Status.CONFIRMED:
-            if booking.status != Appointment.Status.SCHEDULED:
-                raise ValidationError({"status": "Solo se pueden confirmar citas agendadas."})
-            booking.status = target
-        else:
-            raise ValidationError({"status": "Transición no permitida."})
         _save_with_validation(booking)
+        AppointmentStatusEvent.objects.create(
+            appointment=booking, from_status=previous, to_status=target,
+            changed_by=changed_by, note=note.strip(),
+        )
         return booking

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarCheck2, CalendarDays, ChevronRight, Clock3, ListFilter, Plus, Search, UsersRound } from 'lucide-react'
-import type { Booking } from '../types'
+import type { Booking, BookingStatus } from '../types'
+import { BOOKING_STATUS_LABELS } from '../lib/bookingFlow'
 import { addDays, chileToday, dateChile, dateObject, isoDateChile, shortDate, timeChile, weekDates } from '../lib/format'
 
 export type AgendaMode = 'day' | 'week' | 'month' | 'list'
@@ -24,16 +25,12 @@ const TODAY = chileToday()
 
 function byStart(a: Booking, b: Booking): number { return a.start_at.localeCompare(b.start_at) }
 
-function statusLabel(booking: Booking) {
-  if (booking.status === 'CONFIRMED') return 'Confirmada'
-  if (booking.status === 'SCHEDULED') return 'Agendada'
-  return 'Cancelada'
-}
+function statusLabel(booking: Booking) { return BOOKING_STATUS_LABELS[booking.status] }
 
 function BookingMiniCard({ booking, onOpen }: { booking: Booking; onOpen: (b: Booking) => void }) {
   return (
     <button
-      className={`agenda-mini-card ${booking.status === 'CONFIRMED' ? 'agenda-mini-confirmed' : booking.status === 'CANCELLED' ? 'agenda-mini-cancelled' : 'agenda-mini-scheduled'}`}
+      className={`agenda-mini-card ${`agenda-mini-${booking.status.toLowerCase().replaceAll('_', '-')}`}`}
       onClick={() => onOpen(booking)} type="button"
       title={`${timeChile(booking.start_at)} · ${booking.patient_name} · ${booking.professional_name}`}
     >
@@ -50,7 +47,7 @@ function LoadingAgenda() {
 
 export default function AgendaViews({ mode, date, bookings, loading, professionalFilter, showCancelled, onSelectDate, onOpenBooking, onCreateBooking }: Props) {
   const [listQuery, setListQuery] = useState('')
-  const [listStatus, setListStatus] = useState<'ALL' | 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED'>('ALL')
+  const [listStatus, setListStatus] = useState<'ALL' | BookingStatus>('ALL')
   const [listFrom, setListFrom] = useState('')
   const [listUntil, setListUntil] = useState('')
   const [listPage, setListPage] = useState(1)
@@ -148,7 +145,7 @@ export default function AgendaViews({ mode, date, bookings, loading, professiona
     <div className="agenda-overview-summary"><div><span className="eyebrow">LISTADO GENERAL</span><h3>Reserva bajo control.</h3><p>Busca rápidamente cualquier cita de la sucursal, sin limitarte al día actual.</p></div><div className="agenda-overview-total"><UsersRound size={18} /><strong>{filtered.length}</strong> registros</div></div>
     <div className="agenda-list-filters">
       <label className="agenda-list-search"><Search size={18} /><input type="search" value={listQuery} onChange={(e) => { setListQuery(e.target.value); resetPage() }} placeholder="Buscar paciente o profesional…" aria-label="Buscar reserva" /></label>
-      <label className="agenda-list-select"><ListFilter size={16} /><select aria-label="Filtrar estado" value={effectiveStatus} onChange={(e) => { setListStatus(e.target.value as typeof listStatus); resetPage() }}><option value="ALL">Todos los estados</option><option value="SCHEDULED">Agendadas</option><option value="CONFIRMED">Confirmadas</option><option value="CANCELLED" disabled={!showCancelled}>Canceladas</option></select></label>
+      <label className="agenda-list-select"><ListFilter size={16} /><select aria-label="Filtrar estado" value={effectiveStatus} onChange={(e) => { setListStatus(e.target.value as typeof listStatus); resetPage() }}><option value="ALL">Todos los estados</option><option value="SCHEDULED">Agendadas</option><option value="CONFIRMED">Confirmadas</option><option value="ARRIVED">Llegaron</option><option value="WAITING">En espera</option><option value="IN_PROGRESS">En atención</option><option value="COMPLETED">Finalizadas</option><option value="NO_SHOW">Inasistencias</option><option value="CANCELLED" disabled={!showCancelled}>Canceladas</option></select></label>
       <label className="agenda-filter-date">Desde <input type="date" value={listFrom} onChange={(e) => { setListFrom(e.target.value); resetPage() }} aria-label="Fecha desde" /></label>
       <label className="agenda-filter-date">Hasta <input type="date" value={listUntil} onChange={(e) => { setListUntil(e.target.value); resetPage() }} aria-label="Fecha hasta" /></label>
     </div>

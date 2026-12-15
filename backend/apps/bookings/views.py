@@ -16,12 +16,15 @@ from .models import Appointment
 from .permissions import (
     get_user_visible_bookings,
     user_can_manage_booking,
+    user_can_transition_booking,
 )
 from .serializers import (
     AppointmentCancelSerializer,
     AppointmentCreateSerializer,
     AppointmentReadSerializer,
     AppointmentRescheduleSerializer,
+    AppointmentTransitionSerializer,
+    AppointmentStatusEventSerializer,
 )
 from .services import (
     change_booking_status,
@@ -126,7 +129,9 @@ class AppointmentViewSet(viewsets.GenericViewSet):
     def confirm(self, request, pk=None):
         original = self.get_object()
         self._require_write(original.branch)
-        booking = change_booking_status(booking=original, target=Appointment.Status.CONFIRMED)
+        booking = change_booking_status(
+            booking=original, target=Appointment.Status.CONFIRMED, changed_by=request.user,
+        )
         return Response(AppointmentReadSerializer(booking).data)
 
     @action(detail=True, methods=["post"])
@@ -137,6 +142,27 @@ class AppointmentViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         booking = change_booking_status(
             booking=original, target=Appointment.Status.CANCELLED,
-            **serializer.validated_data,
+            changed_by=request.user, **serializer.validated_data,
         )
         return Response(AppointmentReadSerializer(booking).data)
+
+
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        booking = self.get_object()  # Filtrado por la clínica/sucursal autorizada.
+        serializer = AppointmentTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_status = serializer.validated_data["status"]
+        if not user_can_transition_booking(request.user, booking, new_status):
+            raise PermissionDenied("No está autorizado para realizar esta acción en la atención.")
+        updated = change_booking_status(
+            booking=booking, target=new_status,
+            changed_by=request.user, note=serializer.validated_data["note"],
+        )
+        return Response(AppointmentReadSerializer(updated).data)
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        booking = self.get_object()
+        changes = booking.status_events.select_related("changed_by").all()
+        return Response(AppointmentStatusEventSerializer(changes, many=True).data)

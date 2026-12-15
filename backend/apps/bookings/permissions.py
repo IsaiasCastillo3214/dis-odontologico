@@ -44,6 +44,39 @@ def user_can_manage_booking(user, branch):
     return False
 
 
+def user_can_transition_booking(user, booking, target):
+    """Recepción gestiona llegadas/espera/ausencias; odontólogos sus propias atenciones.
+
+    ADMIN y superusuario pueden completar todo el flujo. Se valida clínica y sucursal.
+    """
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    if not booking.branch.is_active or not booking.branch.organization.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    from .models import Appointment
+
+    for membership in _memberships(user):
+        if membership.organization_id != booking.branch.organization_id:
+            continue
+        roles = _membership_roles(membership)
+        if "ADMIN" in roles:
+            return True
+        accessible = get_membership_accessible_branches(membership).filter(
+            pk=booking.branch_id
+        ).exists()
+        if not accessible:
+            continue
+        if target in (Appointment.Status.ARRIVED, Appointment.Status.WAITING, Appointment.Status.NO_SHOW):
+            if "RECEPTION" in roles:
+                return True
+        if target in (Appointment.Status.IN_PROGRESS, Appointment.Status.COMPLETED):
+            if "DENTIST" in roles and booking.professional.user_id == user.pk:
+                return True
+    return False
+
+
 def get_user_visible_bookings(user):
     queryset = Appointment.objects.select_related(
         "patient", "professional", "professional__user", "branch",

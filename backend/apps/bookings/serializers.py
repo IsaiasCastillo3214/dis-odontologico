@@ -6,7 +6,7 @@ from apps.patients.services import get_user_visible_patients
 from apps.appointments.services import get_user_accessible_branches
 from apps.professionals.models import Professional
 
-from .models import Appointment
+from .models import Appointment, AppointmentStatusEvent
 
 
 class AppointmentReadSerializer(serializers.ModelSerializer):
@@ -22,6 +22,7 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
             "id", "branch", "branch_name", "organization", "professional",
             "professional_name", "patient", "patient_name", "start_at", "end_at",
             "status", "status_name", "administrative_note", "cancellation_reason",
+            "arrived_at", "waiting_at", "started_at", "completed_at", "no_show_at",
             "created_at", "updated_at",
         )
 
@@ -60,3 +61,18 @@ class AppointmentRescheduleSerializer(serializers.Serializer):
 
 class AppointmentCancelSerializer(serializers.Serializer):
     cancellation_reason = serializers.CharField(max_length=250, required=False, allow_blank=True, default="")
+
+
+class AppointmentTransitionSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=(
+        "ARRIVED", "WAITING", "IN_PROGRESS", "COMPLETED", "NO_SHOW",
+    ))
+    note = serializers.CharField(max_length=250, required=False, allow_blank=True, default="")
+
+
+class AppointmentStatusEventSerializer(serializers.ModelSerializer):
+    changed_by_username = serializers.CharField(source="changed_by.username", read_only=True)
+
+    class Meta:
+        model = AppointmentStatusEvent
+        fields = ("id", "from_status", "to_status", "changed_by_username", "note", "created_at")
