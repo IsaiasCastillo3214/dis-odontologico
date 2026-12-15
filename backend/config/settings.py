@@ -41,12 +41,14 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "django.contrib.postgres",
     "apps.core.apps.CoreConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.organizations.apps.OrganizationsConfig",
     "apps.professionals.apps.ProfessionalsConfig",
     "apps.appointments.apps.AppointmentsConfig",
     "apps.patients.apps.PatientsConfig",
+    "apps.bookings.apps.BookingsConfig",
 ]
 
 

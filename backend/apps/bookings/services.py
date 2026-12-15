@@ -1,0 +1,154 @@
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from apps.appointments.availability import (
+    ALLOWED_DURATIONS,
+    calculate_base_availability,
+    professional_can_work_in_branch,
+)
+from apps.patients.models import PatientBranch
+from apps.professionals.models import Professional
+
+from .models import Appointment
+
+
+def _validate_scope(patient, professional, branch):
+    if not branch.is_active or not branch.organization.is_active:
+        raise ValidationError({"branch": "Sucursal no disponible."})
+    if not patient.is_active or patient.organization_id != branch.organization_id:
+        raise ValidationError({"patient": "Paciente no habilitado en esta clínica."})
+    if not PatientBranch.objects.filter(
+        patient=patient, branch=branch, is_active=True,
+        branch__is_active=True,
+    ).exists():
+        raise ValidationError({"patient": "El paciente no está asociado a esta sucursal."})
+    if not professional_can_work_in_branch(professional, branch):
+        raise ValidationError({"professional": "El profesional no atiende en esta sucursal."})
+
+
+def _validate_slot(professional, branch, start_at, end_at, exclude_id=None):
+    if timezone.is_naive(start_at) or timezone.is_naive(end_at):
+        raise ValidationError({"start_at": "Incluya zona horaria en ambas fechas."})
+    duration = end_at - start_at
+    if duration <= timedelta(0) or duration.total_seconds() % 60:
+        raise ValidationError({"end_at": "Indique un intervalo válido en minutos completos."})
+    minutes = int(duration.total_seconds() // 60)
+    if minutes not in ALLOWED_DURATIONS:
+        raise ValidationError({"end_at": "Duración permitida: 15, 30, 45, 60, 90 o 120 minutos."})
+    if start_at <= timezone.now():
+        raise ValidationError({"start_at": "No se puede agendar una cita en el pasado."})
+
+    local_date = start_at.astimezone(ZoneInfo(settings.TIME_ZONE)).date()
+    candidates = calculate_base_availability(
+        professional=professional, branch=branch, selected_date=local_date,
+        duration_minutes=minutes, step_minutes=5, exclude_bookings=True,
+    )
+    desired = (start_at.astimezone(UTC), end_at.astimezone(UTC))
+    matched = False
+    for item in candidates:
+        candidate = (
+            datetime.fromisoformat(item["start_at"]).astimezone(UTC),
+            datetime.fromisoformat(item["end_at"]).astimezone(UTC),
+        )
+        if candidate == desired:
+            matched = True
+            break
+    if not matched:
+        raise ValidationError({
+            "start_at": "La hora no coincide con un horario disponible o tiene un bloqueo."
+        })
+
+    occupied = Appointment.objects.filter(
+        professional=professional,
+        start_at__lt=end_at,
+        end_at__gt=start_at,
+        status__in=(Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED),
+    )
+    if exclude_id is not None:
+        occupied = occupied.exclude(pk=exclude_id)
+    if occupied.exists():
+        raise ValidationError({
+            "start_at": "El profesional ya tiene una cita en ese horario."
+        })
+
+
+def _save_with_validation(booking):
+    try:
+        booking.full_clean()
+        booking.save()
+    except DjangoValidationError as exc:
+        raise ValidationError(
+            exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+        ) from exc
+
+
+def _conflict_to_api_error(exc):
+    raise ValidationError({
+        "start_at": "El profesional ya tiene otra cita en ese horario. Actualice la disponibilidad."
+    }) from exc
+
+
+def create_booking(*, patient, professional, branch, start_at, end_at, created_by, administrative_note=""):
+    try:
+        with transaction.atomic():
+            Professional.objects.select_for_update().get(pk=professional.pk)
+            _validate_scope(patient, professional, branch)
+            _validate_slot(professional, branch, start_at, end_at)
+            booking = Appointment(
+                patient=patient, professional=professional, branch=branch,
+                start_at=start_at, end_at=end_at, created_by=created_by,
+                administrative_note=administrative_note,
+            )
+            _save_with_validation(booking)
+            return booking
+    except IntegrityError as exc:
+        _conflict_to_api_error(exc)
+
+
+def reschedule_booking(*, booking, start_at, end_at, administrative_note=None):
+    try:
+        with transaction.atomic():
+            Professional.objects.select_for_update().get(pk=booking.professional_id)
+            booking = Appointment.objects.select_for_update().select_related(
+                "patient", "professional", "professional__user", "branch", "branch__organization"
+            ).get(pk=booking.pk)
+            if booking.status == Appointment.Status.CANCELLED:
+                raise ValidationError({"status": "No se puede reprogramar una cita cancelada."})
+            _validate_scope(booking.patient, booking.professional, booking.branch)
+            _validate_slot(
+                booking.professional, booking.branch, start_at, end_at,
+                exclude_id=booking.pk,
+            )
+            booking.start_at = start_at
+            booking.end_at = end_at
+            if administrative_note is not None:
+                booking.administrative_note = administrative_note
+            _save_with_validation(booking)
+            return booking
+    except IntegrityError as exc:
+        _conflict_to_api_error(exc)
+
+
+def change_booking_status(*, booking, target, cancellation_reason=""):
+    with transaction.atomic():
+        Professional.objects.select_for_update().get(pk=booking.professional_id)
+        booking = Appointment.objects.select_for_update().get(pk=booking.pk)
+        if target == Appointment.Status.CANCELLED:
+            if booking.status == Appointment.Status.CANCELLED:
+                raise ValidationError({"status": "La cita ya está cancelada."})
+            booking.status = target
+            booking.cancellation_reason = cancellation_reason.strip()
+        elif target == Appointment.Status.CONFIRMED:
+            if booking.status != Appointment.Status.SCHEDULED:
+                raise ValidationError({"status": "Solo se pueden confirmar citas agendadas."})
+            booking.status = target
+        else:
+            raise ValidationError({"status": "Transición no permitida."})
+        _save_with_validation(booking)
+        return booking
