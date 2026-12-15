@@ -1,0 +1,199 @@
+import type { AuthUser, Availability, Booking, Branch, Clinic, Health, Patient, PatientPayload, Professional } from '../types'
+
+const API_BASE = '/api/v1'
+let csrfToken = ''
+
+function readCookie(name: string): string {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+function detailMessage(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(detailMessage).join(' · ')
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value)
+    return entries.map(([key, val]) => `${key === 'detail' ? '' : key + ': '}${detailMessage(val)}`).join(' · ')
+  }
+  return 'No se pudo completar la operación.'
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase()
+  const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(method)
+  if (unsafe && !csrfToken) await refreshCsrf()
+
+  const headers = new Headers(options.headers)
+  headers.set('Accept', 'application/json')
+  if (unsafe) headers.set('X-CSRFToken', csrfToken || readCookie('csrftoken'))
+  if (options.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json; charset=utf-8')
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers,
+    })
+  } catch {
+    throw new ApiError('No fue posible conectar con Django. Verifica que el backend esté encendido.', 0)
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  let data: unknown = null
+  if (contentType.includes('application/json')) {
+    try { data = await response.json() } catch { /* respuesta vacía */ }
+  }
+  if (!response.ok) {
+    const errorText = detailMessage(data)
+    throw new ApiError(
+      errorText === 'No se pudo completar la operación.' ? `Error HTTP ${response.status}` : errorText,
+      response.status,
+    )
+  }
+  return data as T
+}
+
+export async function refreshCsrf(): Promise<string> {
+  const response = await fetch(`${API_BASE}/auth/csrf/`, {
+    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new ApiError('No fue posible obtener el token de seguridad CSRF.', response.status)
+  const body = await response.json() as { csrf_token?: string }
+  csrfToken = body.csrf_token || readCookie('csrftoken')
+  return csrfToken
+}
+
+export async function login(username: string, password: string): Promise<AuthUser> {
+  await refreshCsrf()
+  const response = await request<{ user: AuthUser; csrf_token?: string }>('/auth/login/', {
+    method: 'POST', body: JSON.stringify({ username, password }),
+  })
+  csrfToken = response.csrf_token || readCookie('csrftoken')
+  return response.user
+}
+
+export async function me(): Promise<AuthUser> {
+  return request<AuthUser>('/auth/me/')
+}
+
+export async function logout(): Promise<void> {
+  await request('/auth/logout/', { method: 'POST' })
+  csrfToken = ''
+}
+
+function query(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') q.set(key, String(value))
+  })
+  return `?${q.toString()}`
+}
+
+type Page<T> = { results: T[]; count: number; next: string | null }
+
+async function allPages<T>(path: string): Promise<{ items: T[]; total: number }> {
+  const first = await request<Page<T> | T[]>(path)
+  if (Array.isArray(first)) return { items: first, total: first.length }
+  let records = [...first.results]
+  let next = first.next
+  let pages = 1
+  while (next && pages < 100) {
+    // No permitir que un enlace de paginación cambie de origen o prefijo API.
+    const nextUrl = new URL(next, window.location.origin)
+    if (nextUrl.pathname.indexOf(`${API_BASE}/`) !== 0) break
+    const page = await request<Page<T>>(`${nextUrl.pathname.slice(API_BASE.length)}${nextUrl.search}`)
+    records = records.concat(page.results)
+    next = page.next
+    pages += 1
+  }
+  return { items: records, total: first.count }
+}
+
+export async function organizations(): Promise<Clinic[]> {
+  const raw = await request<{ value?: Clinic[]; results?: Clinic[] } | Clinic[]>('/my-organizations/')
+  if (Array.isArray(raw)) return raw
+  return raw.value || raw.results || []
+}
+
+export async function professionals(branchId: string): Promise<Professional[]> {
+  const raw = await request<{ results?: Professional[] } | Professional[]>(`/professionals/${query({ branch: branchId })}`)
+  return Array.isArray(raw) ? raw : raw.results || []
+}
+
+export async function patients(branchId: string, search = ''): Promise<{ items: Patient[]; total: number }> {
+  return allPages<Patient>(`/patients/${query({ branch: branchId, search, page_size: 100 })}`)
+}
+
+export async function createPatient(payload: PatientPayload): Promise<Patient> {
+  return request<Patient>('/patients/', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export async function updatePatient(id: string, payload: Partial<PatientPayload>): Promise<Patient> {
+  return request<Patient>(`/patients/${id}/`, { method: 'PATCH', body: JSON.stringify(payload) })
+}
+
+export async function bookings(branchId: string, date: string): Promise<{ items: Booking[]; total: number }> {
+  return allPages<Booking>(`/bookings/${query({ branch: branchId, date, page_size: 100 })}`)
+}
+
+/** Trae todas las citas visibles de una sucursal para las vistas semana/mes/listado.
+ * El backend actual filtra por sucursal y pagina (máximo 100 por página).
+ * Para clínicas con miles de citas, evolucionar a filtros de rango en la API.
+ */
+export async function allBookings(branchId: string): Promise<{ items: Booking[]; total: number }> {
+  return allPages<Booking>(`/bookings/${query({ branch: branchId, page_size: 100 })}`)
+}
+
+export async function availability(branchId: string, professionalId: string, date: string, duration: number): Promise<Availability> {
+  return request<Availability>(`/availability/${query({ branch: branchId, professional: professionalId, date, duration, step: 15 })}`)
+}
+
+export async function createBooking(payload: {
+  branch: string; professional: string; patient: string; start_at: string; end_at: string; administrative_note: string
+}): Promise<Booking> {
+  return request<Booking>('/bookings/', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export async function confirmBooking(id: string): Promise<Booking> {
+  return request<Booking>(`/bookings/${id}/confirm/`, { method: 'POST', body: '{}' })
+}
+
+export async function cancelBooking(id: string, cancellationReason: string): Promise<Booking> {
+  return request<Booking>(`/bookings/${id}/cancel/`, {
+    method: 'POST', body: JSON.stringify({ cancellation_reason: cancellationReason }),
+  })
+}
+
+export async function rescheduleBooking(id: string, start_at: string, end_at: string): Promise<Booking> {
+  return request<Booking>(`/bookings/${id}/`, {
+    method: 'PATCH', body: JSON.stringify({ start_at, end_at }),
+  })
+}
+
+export async function health(): Promise<Health> {
+  return request<Health>('/health/')
+}
+
+export function professionalName(person: Professional): string {
+  if (person.full_name) return person.full_name
+  if (person.user && typeof person.user === 'object') {
+    const name = `${person.user.first_name || ''} ${person.user.last_name || ''}`.trim()
+    if (name) return name
+  }
+  const own = `${person.first_name || ''} ${person.last_name || ''}`.trim()
+  return own || `Profesional ${person.id.slice(0, 8)}`
+}
+
+export function clinicBranches(clinic: Clinic): Branch[] {
+  return clinic.branches || []
+}
