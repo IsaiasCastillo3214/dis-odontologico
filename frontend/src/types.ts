@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules'
+export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical'
 
 export type AuthUser = {
   id: string
@@ -155,3 +155,27 @@ export type BlockPayload = {
   notes: string
   is_active?: boolean
 }
+
+/** Ficha clínica 1.0: información sensible, accesible solo desde la API clínica. */
+export type ClinicalEligiblePatient = { id: string; full_name: string; document_number: string }
+export type ClinicalHistory = {
+  id: string | null
+  allergies: string
+  medications: string
+  medical_conditions: string
+  surgeries: string
+  dental_history: string
+  clinical_alerts: string
+  updated_at: string | null
+  updated_by: string | null
+}
+export type ClinicalHistoryField = 'allergies' | 'medications' | 'medical_conditions' | 'surgeries' | 'dental_history' | 'clinical_alerts'
+export type ClinicalNoteAmendment = {
+  id: string; reason: string; correction: string; amended_by: string; created_at: string
+}
+export type ClinicalNote = {
+  id: string; appointment: string; author: string; content: string; created_at: string
+  amendments: ClinicalNoteAmendment[]
+}
+export type ClinicalAudit = { id: string; changed_fields: ClinicalHistoryField[]; changed_by: string; created_at: string }
+export type ClinicalAppointment = { id: string; status: string; start_at: string }

@@ -18,3 +18,7 @@ from django.urls import include as _dis_schedule_include, path as _dis_schedule_
 urlpatterns += [
     _dis_schedule_path("api/v1/", _dis_schedule_include("apps.appointments.schedule_management_urls")),
 ]
+
+# Ficha Clínica 1.0 - endpoints clínicos protegidos.
+from django.urls import include as _clinical_include, path as _clinical_path
+urlpatterns += [_clinical_path("api/v1/clinical/", _clinical_include("apps.clinical.urls"))]

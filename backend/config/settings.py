@@ -202,3 +202,6 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
+
+# Ficha Clínica 1.0 - módulo independiente.
+INSTALLED_APPS += ["apps.clinical.apps.ClinicalConfig"]

@@ -5,7 +5,7 @@ import {
   CreditCard, FileBarChart2, FlaskConical, HeartPulse, LayoutDashboard, LoaderCircle,
   LogOut, Menu, MoreHorizontal, Plus, RefreshCcw, Search, Settings2, ShieldCheck,
   Stethoscope, UserRound, UsersRound, X, MapPin, Building2, AlertCircle, CircleCheck, List,
-  ClipboardCheck, History,
+  ClipboardCheck, History, FileHeart,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import * as api from './lib/api'
@@ -17,6 +17,7 @@ import Modal from './components/Modal'
 import AgendaViews, { type AgendaMode } from './components/AgendaViews'
 import FlowBoard from './components/FlowBoard'
 import ScheduleManager from './components/ScheduleManager'
+import ClinicalWorkspace from './components/ClinicalWorkspace'
 import { BOOKING_STATUS_LABELS, BOOKING_STATUS_CLASSES, availableFlowActions, type FlowTarget } from './lib/bookingFlow' 
 
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -29,6 +30,7 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'flow', label: 'Atenciones del día', icon: ClipboardCheck },
   { id: 'patients', label: 'Pacientes', icon: UsersRound },
   { id: 'schedules', label: 'Horarios profesionales', icon: Settings2 },
+  { id: 'clinical', label: 'Ficha clínica', icon: FileHeart },
 ]
 const nextItems: { label: string; icon: LucideIcon }[] = [
   { label: 'Caja y pagos', icon: CreditCard },
@@ -97,7 +99,7 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           </form>
           <div className="login-footnote"><ShieldCheck size={17} /> Conexión protegida por tu sesión de Django.</div>
         </div>
-        <div className="login-version">DIS Odontológico · Agenda 4.0</div>
+        <div className="login-version">DIS Odontológico · Ficha Clínica 1.0</div>
       </div>
     </div>
   )
@@ -137,6 +139,7 @@ function App() {
   const [busyAction, setBusyAction] = useState(false)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [clinicalPatientId, setClinicalPatientId] = useState('')
   const [healthy, setHealthy] = useState<boolean | null>(null)
 
   const clinic = useMemo(() => clinics.find((c) => c.id === clinicId), [clinics, clinicId])
@@ -326,7 +329,7 @@ function App() {
   async function handleLogout() {
     try {
       await api.logout()
-      setUser(null); setClinics([]); setBranchId(''); setClinicId(''); setPatients([]); setBookings([]); setOverview(null)
+      setUser(null); setClinics([]); setBranchId(''); setClinicId(''); setPatients([]); setBookings([]); setOverview(null); setView('dashboard'); setClinicalPatientId('')
     } catch (error) { showToast(error instanceof Error ? error.message : 'No se pudo cerrar la sesión.', 'error') }
   }
 
@@ -343,13 +346,14 @@ function App() {
   const currentRole = clinic?.roles?.map((r) => r.name).join(' · ') || (user.is_superuser ? 'Administrador global' : 'Personal clínico')
   const roleCodes = new Set(clinic?.roles?.map((role) => role.code) || [])
   const isAdmin = user.is_superuser || roleCodes.has('ADMIN')
+  const isClinician = user.is_superuser || roleCodes.has('DENTIST')
   const flowRoles = {
     reception: isAdmin || roleCodes.has('RECEPTION'),
     clinical: isAdmin || roleCodes.has('DENTIST'),
   }
 
-  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : 'Pacientes'
-  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : 'Directorio de pacientes'
+  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
+  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'clinical' ? 'Antecedentes y evolución odontológica' : 'Directorio de pacientes'
 
   return (
     <div className="app-shell">
@@ -359,7 +363,7 @@ function App() {
         <div className="sidebar-middle">
           <div className="sidebar-group-label">ESPACIO DE TRABAJO</div>
           <nav aria-label="Navegación principal" className="nav-list">
-            {navItems.filter(({id}) => id !== 'schedules' || isAdmin).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
+            {navItems.filter(({id}) => (id !== 'schedules' || isAdmin) && (id !== 'clinical' || isClinician)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
           </nav>
           <div className="sidebar-group-label sidebar-group-spaced">PRÓXIMAMENTE</div>
           <div className="nav-list">
@@ -469,14 +473,17 @@ function App() {
                 onUpdated={() => { setSlots(null); setOverview(null); setOverviewRevision((n) => n + 1) }}
               />}
 
+              {view === 'clinical' && isClinician && <ClinicalWorkspace key={branchId} branchId={branchId} branchName={branch.name} initialPatientId={clinicalPatientId} />}
+              {view === 'clinical' && !isClinician && <div className="surface no-branch"><ShieldCheck size={28}/><h2>Acceso clínico restringido</h2><p>Solo los odontólogos autorizados pueden ingresar a las fichas clínicas.</p></div>}
+
               {view === 'patients' && <>
                 <div className="page-heading"><div><p className="eyebrow">DIRECTORIO CLÍNICO</p><h2>Personas primero.</h2><p>Consulta y actualiza la información administrativa de tus pacientes.</p></div><button type="button" className="btn btn-primary" onClick={() => setPatientForm('new')}><Plus size={18} /> Nuevo paciente</button></div>
                 <section className="surface patients-surface"><div className="patients-header"><div><h3>Pacientes registrados <span>{patientTotal}</span></h3><p>Pacientes asociados a {branch.name}</p></div><div className="search-input"><Search size={18} /><input type="search" aria-label="Buscar pacientes" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre, RUT o correo…" /></div></div>
-                  {loadingData && !patients.length ? <div className="loading-inline"><LoaderCircle className="spin" size={18} /> Cargando pacientes…</div> : filteredPatients.length ? <div className="table-scroll"><table className="data-table patients-table"><thead><tr><th>Paciente</th><th>Documento</th><th>Contacto</th><th>Estado</th><th></th></tr></thead><tbody>{filteredPatients.map((p) => <tr key={p.id}><td><div className="table-person"><Avatar name={p.full_name} /><div><strong>{p.full_name}</strong><small>{p.email || 'Sin correo registrado'}</small></div></div></td><td>{p.document_type === 'NONE' ? 'Sin documento' : p.document_number || '—'}</td><td>{p.phone || 'No informado'}</td><td><span className={`status-pill ${p.is_active ? 'status-confirmed' : 'status-cancelled'}`}><span className="status-bullet" />{p.is_active ? 'Activo' : 'Inactivo'}</span></td><td><button className="btn btn-secondary btn-small" type="button" onClick={() => setPatientForm(p)}>Editar</button></td></tr>)}</tbody></table></div> : <MiniEmpty icon={UsersRound} title={search ? 'No se encontraron coincidencias' : 'No hay pacientes registrados'} text={search ? 'Prueba otro nombre o documento.' : 'Comienza creando la primera ficha administrativa.'} />}</section>
+                  {loadingData && !patients.length ? <div className="loading-inline"><LoaderCircle className="spin" size={18} /> Cargando pacientes…</div> : filteredPatients.length ? <div className="table-scroll"><table className="data-table patients-table"><thead><tr><th>Paciente</th><th>Documento</th><th>Contacto</th><th>Estado</th><th></th></tr></thead><tbody>{filteredPatients.map((p) => <tr key={p.id}><td><div className="table-person"><Avatar name={p.full_name} /><div><strong>{p.full_name}</strong><small>{p.email || 'Sin correo registrado'}</small></div></div></td><td>{p.document_type === 'NONE' ? 'Sin documento' : p.document_number || '—'}</td><td>{p.phone || 'No informado'}</td><td><span className={`status-pill ${p.is_active ? 'status-confirmed' : 'status-cancelled'}`}><span className="status-bullet" />{p.is_active ? 'Activo' : 'Inactivo'}</span></td><td><button className="btn btn-secondary btn-small" type="button" onClick={() => setPatientForm(p)}>Editar</button>{isClinician && <button className="btn btn-secondary btn-small" type="button" onClick={() => { setClinicalPatientId(p.id); setView('clinical') }}>Ficha clínica</button>}</td></tr>)}</tbody></table></div> : <MiniEmpty icon={UsersRound} title={search ? 'No se encontraron coincidencias' : 'No hay pacientes registrados'} text={search ? 'Prueba otro nombre o documento.' : 'Comienza creando la primera ficha administrativa.'} />}</section>
               </>}
             </>
           )}
-          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Agenda 4.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
+          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Ficha clínica 1.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
         </main>
       </div>
 
@@ -497,6 +504,7 @@ function App() {
               <div className="flow-history-events">{history.map((event) => <div key={event.id} className="flow-history-event"><span className="flow-history-dot" /><div><strong>{BOOKING_STATUS_LABELS[event.to_status] || event.to_status}</strong><small>{dateChile(event.created_at)} · {timeChile(event.created_at)} · {event.changed_by_username}</small></div></div>)}</div>}
           </div>
         </div>
+        {isClinician && <button className="btn btn-secondary" type="button" onClick={() => { setClinicalPatientId(detail.patient); setDetail(null); setView('clinical') }}><FileHeart size={17}/> Abrir ficha clínica</button>}
         <div className="modal-actions detail-actions">
           <button className="btn btn-secondary" type="button" onClick={() => setDetail(null)}>Cerrar</button>
           {flowRoles.reception && (detail.status === 'SCHEDULED' || detail.status === 'CONFIRMED' || detail.status === 'ARRIVED' || detail.status === 'WAITING') && <>

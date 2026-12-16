@@ -248,3 +248,43 @@ export async function updateBlock(id: string, payload: Partial<BlockPayload>): P
 export async function deactivateBlock(id: string): Promise<ProfessionalBlock> {
   return request<ProfessionalBlock>(`/schedule-management/blocks/${id}/`, { method: 'DELETE' })
 }
+
+// Ficha clínica 1.0 - Las comprobaciones de autorización se hacen en Django.
+import type {
+  ClinicalEligiblePatient, ClinicalHistory, ClinicalHistoryField,
+  ClinicalNote, ClinicalAudit, ClinicalAppointment,
+} from '../types'
+
+export async function clinicalPatients(branchId: string): Promise<ClinicalEligiblePatient[]> {
+  return request<ClinicalEligiblePatient[]>(`/clinical/eligible-patients/${query({ branch: branchId })}`)
+}
+export async function clinicalHistory(branchId: string, patientId: string): Promise<ClinicalHistory> {
+  return request<ClinicalHistory>(`/clinical/patients/${patientId}/history/${query({ branch: branchId })}`)
+}
+export async function saveClinicalHistory(
+  branchId: string, patientId: string, updates: Partial<Record<ClinicalHistoryField, string>>,
+  expectedUpdatedAt: string | null,
+): Promise<ClinicalHistory> {
+  return request<ClinicalHistory>(`/clinical/patients/${patientId}/history/${query({ branch: branchId })}`, {
+    method: 'PATCH', body: JSON.stringify({ ...updates, expected_updated_at: expectedUpdatedAt }),
+  })
+}
+export async function clinicalNotes(branchId: string, patientId: string): Promise<ClinicalNote[]> {
+  return request<ClinicalNote[]>(`/clinical/patients/${patientId}/notes/${query({ branch: branchId })}`)
+}
+export async function createClinicalNote(branchId: string, patientId: string, appointment: string, content: string): Promise<ClinicalNote> {
+  return request<ClinicalNote>(`/clinical/patients/${patientId}/notes/${query({ branch: branchId })}`, {
+    method: 'POST', body: JSON.stringify({ appointment, content }),
+  })
+}
+export async function amendClinicalNote(branchId: string, noteId: string, reason: string, correction: string): Promise<void> {
+  await request(`/clinical/notes/${noteId}/amendments/${query({ branch: branchId })}`, {
+    method: 'POST', body: JSON.stringify({ reason, correction }),
+  })
+}
+export async function clinicalAudit(branchId: string, patientId: string): Promise<ClinicalAudit[]> {
+  return request<ClinicalAudit[]>(`/clinical/patients/${patientId}/audit/${query({ branch: branchId })}`)
+}
+export async function clinicalAppointments(branchId: string, patientId: string): Promise<ClinicalAppointment[]> {
+  return request<ClinicalAppointment[]>(`/clinical/patients/${patientId}/appointments/${query({ branch: branchId })}`)
+}
