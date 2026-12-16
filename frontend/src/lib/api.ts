@@ -299,3 +299,49 @@ export async function saveOdontogramChange(branchId: string, patientId: string, 
     method: 'POST', body: JSON.stringify(payload),
   })
 }
+
+// Diagnósticos y Planes de Tratamiento 1.0: todos los endpoints validan permiso clínico en Django.
+import type { TreatmentOverview, DiagnosisPayload, ProcedurePayload, DiagnosisStatus, PlanStatus, ProcedureStatus } from '../types'
+const txPath = (branchId: string, patientId: string) =>
+  `/clinical/patients/${patientId}/treatment/${query({ branch: branchId })}`
+const txSubPath = (branchId: string, patientId: string, suffix: string) =>
+  `/clinical/patients/${patientId}/treatment/${suffix}/${query({ branch: branchId })}`
+
+export function treatmentOverview(branchId: string, patientId: string): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txPath(branchId, patientId))
+}
+export function createDiagnosis(branchId: string, patientId: string, payload: DiagnosisPayload): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, 'diagnoses'), {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export function updateDiagnosisStatus(branchId: string, patientId: string, id: string,
+  status: DiagnosisStatus, reason: string): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, `diagnoses/${id}/status`), {
+    method: 'POST', body: JSON.stringify({ status, reason }),
+  })
+}
+export function createTreatmentPlan(branchId: string, patientId: string,
+  title: string, objective: string): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, 'plans'), {
+    method: 'POST', body: JSON.stringify({ title, objective }),
+  })
+}
+export function updateTreatmentPlan(branchId: string, patientId: string, id: string,
+  status: PlanStatus, expected_version: number, reason = ''): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, `plans/${id}/status`), {
+    method: 'POST', body: JSON.stringify({ status, expected_version, reason }),
+  })
+}
+export function addTreatmentProcedure(branchId: string, patientId: string, id: string,
+  payload: ProcedurePayload): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, `plans/${id}/items`), {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export function updateTreatmentProcedure(branchId: string, patientId: string, planId: string, itemId: string,
+  status: ProcedureStatus, expected_version: number, reason = '', appointment = ''): Promise<TreatmentOverview> {
+  return request<TreatmentOverview>(txSubPath(branchId, patientId, `plans/${planId}/items/${itemId}/status`), {
+    method: 'POST', body: JSON.stringify({ status, expected_version, reason, ...(appointment ? { appointment } : {}) }),
+  })
+}

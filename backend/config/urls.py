@@ -26,3 +26,7 @@ urlpatterns += [_clinical_path("api/v1/clinical/", _clinical_include("apps.clini
 # Odontograma 1.0: URL clínica independiente; no modifica las rutas existentes.
 from django.urls import include as _odontogram_include, path as _odontogram_path
 urlpatterns += [_odontogram_path("api/v1/clinical/", _odontogram_include("apps.odontogram.urls"))]
+
+# Diagnósticos y planes: rutas clínicas propias, sin alterar las anteriores.
+from django.urls import include as _treatment_include, path as _treatment_path
+urlpatterns += [_treatment_path("api/v1/clinical/", _treatment_include("apps.treatment.urls"))]

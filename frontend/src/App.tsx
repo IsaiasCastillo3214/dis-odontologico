@@ -99,7 +99,7 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           </form>
           <div className="login-footnote"><ShieldCheck size={17} /> Conexión protegida por tu sesión de Django.</div>
         </div>
-        <div className="login-version">DIS Odontológico · Ficha Clínica 1.0</div>
+        <div className="login-version">DIS Odontológico · Odontograma 1.0</div>
       </div>
     </div>
   )
@@ -353,7 +353,7 @@ function App() {
   }
 
   const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
-  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'clinical' ? 'Antecedentes y evolución odontológica' : 'Directorio de pacientes'
+  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'clinical' ? 'Antecedentes, evoluciones y odontograma' : 'Directorio de pacientes'
 
   return (
     <div className="app-shell">
@@ -483,7 +483,7 @@ function App() {
               </>}
             </>
           )}
-          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Ficha clínica 1.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
+          <footer className="main-footer"><span>© DIS Odontológico · Interfaz clínica</span><span>Odontograma 1.0 · React + Django REST API <span className="footer-dot">•</span> Datos en vivo</span></footer>
         </main>
       </div>
 

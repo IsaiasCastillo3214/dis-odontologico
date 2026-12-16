@@ -208,3 +208,42 @@ export type OdontogramChange =
   | { action: 'RESOLVE_FINDING'; tooth_code: string; target_event: string; note: string; expected_version: number }
   | { action: 'ADD_SUPERNUMERARY'; reference_tooth: string; note: string; expected_version: number }
   | { action: 'VOID_EVENT'; target_event: string; note: string; expected_version: number }
+
+/** Diagnósticos y planes 1.0 — nunca se eliminan registros clínicos desde la API. */
+export type DiagnosisStatus = 'ACTIVE' | 'RESOLVED' | 'ENTERED_IN_ERROR'
+export type PlanStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
+export type ProcedureStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+export type ProcedurePriority = 'ROUTINE' | 'IMPORTANT' | 'URGENT'
+export type DiagnosisEntry = {
+  id: string; label: string; tooth_code: string; odontogram_event_id: string | null
+  code_system: string; code: string; note: string; status: DiagnosisStatus
+  author: string; created_at: string
+  events: { id: string; action: string; reason: string; author: string; created_at: string }[]
+}
+export type ProcedureEntry = {
+  id: string; diagnosis: string | null; description: string; tooth_code: string
+  priority: ProcedurePriority; estimated_sessions: number; status: ProcedureStatus
+  created_at: string; completed_at: string | null
+}
+export type PlanEvent = {
+  id: string; action: string; item: string | null; author: string
+  from_status: string; to_status: string; reason: string
+  appointment: string | null; created_at: string
+}
+export type TreatmentPlanEntry = {
+  id: string; title: string; objective: string; status: PlanStatus; version: number
+  author: string; created_at: string; updated_at: string
+  items: ProcedureEntry[]; events: PlanEvent[]
+}
+export type TreatmentOverview = {
+  patient_id: string; branch_id: string
+  diagnoses: DiagnosisEntry[]; plans: TreatmentPlanEntry[]
+}
+export type DiagnosisPayload = {
+  label: string; tooth_code?: string; odontogram_event_id?: string
+  note?: string; code_system?: string; code?: string
+}
+export type ProcedurePayload = {
+  description: string; tooth_code?: string; diagnosis?: string
+  priority: ProcedurePriority; estimated_sessions: number; expected_version: number
+}

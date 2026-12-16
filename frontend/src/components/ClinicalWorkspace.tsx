@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   AlertCircle, BookOpenCheck, Check, ChevronRight, ClipboardPenLine, Clock,
   FileHeart, History, LoaderCircle, LockKeyhole, Search, ShieldCheck,
-  Stethoscope, UserRound, RotateCcw, PencilLine, Scan,
+  Stethoscope, UserRound, RotateCcw, PencilLine, Scan, ListChecks,
 } from 'lucide-react'
 import * as api from '../lib/api'
 import OdontogramWorkspace from './OdontogramWorkspace'
+import TreatmentWorkspace from './TreatmentWorkspace'
 import type {
   ClinicalAppointment, ClinicalAudit, ClinicalEligiblePatient, ClinicalHistory,
   ClinicalHistoryField, ClinicalNote,
@@ -20,7 +21,7 @@ const SECTIONS: { id: ClinicalHistoryField; title: string; hint: string }[] = [
   { id: 'clinical_alerts', title: 'Alertas clínicas', hint: 'Precauciones que el equipo clínico debe conocer.' },
 ]
 const EMPTY = Object.fromEntries(SECTIONS.map(({ id }) => [id, ''])) as Record<ClinicalHistoryField, string>
-type Tab = 'history' | 'notes' | 'audit' | 'odontogram'
+type Tab = 'history' | 'notes' | 'audit' | 'odontogram' | 'treatment'
 type Flash = { text: string; kind: 'good' | 'bad' }
 
 function stamp(date: string | null): string {
@@ -183,7 +184,9 @@ export default function ClinicalWorkspace({ branchId, branchName, initialPatient
               <button role="tab" aria-selected={tab === 'notes'} className={tab === 'notes' ? 'active' : ''} type="button" onClick={() => setTab('notes')}><ClipboardPenLine size={17}/> Evoluciones <span>{notes.length}</span></button>
               <button role="tab" aria-selected={tab === 'audit'} className={tab === 'audit' ? 'active' : ''} type="button" onClick={() => setTab('audit')}><History size={17}/> Auditoría</button>
               <button role="tab" aria-selected={tab === 'odontogram'} className={tab === 'odontogram' ? 'active' : ''} type="button" onClick={() => setTab('odontogram')}><Scan size={17}/> Odontograma</button>
+              <button role="tab" aria-selected={tab === 'treatment'} className={tab === 'treatment' ? 'active' : ''} type="button" onClick={() => setTab('treatment')}><ListChecks size={17}/> Tratamientos</button>
             </div>
+            {tab === 'treatment' && <TreatmentWorkspace key={`${branchId}:${patientId}`} branchId={branchId} patientId={patientId} patientName={patient?.full_name || ''} />}
             {tab === 'odontogram' && <OdontogramWorkspace key={`${branchId}:${patientId}`} branchId={branchId} patientId={patientId} patientName={patient?.full_name || ''} />}
             {tab === 'history' && <form onSubmit={(e) => { void saveHistory(e) }}>
               <div className="clinical-section-title"><div><h3>Antecedentes del paciente</h3><p>Información aportada durante la anamnesis. Documenta con claridad la fuente cuando corresponda.</p></div></div>

@@ -208,3 +208,6 @@ INSTALLED_APPS += ["apps.clinical.apps.ClinicalConfig"]
 
 # Odontograma 1.0: aplicación clínica independiente.
 INSTALLED_APPS += ["apps.odontogram.apps.OdontogramConfig"]
+
+# Diagnósticos y Planes de Tratamiento 1.0 (configuración aditiva).
+INSTALLED_APPS += ["apps.treatment.apps.TreatmentConfig"]
