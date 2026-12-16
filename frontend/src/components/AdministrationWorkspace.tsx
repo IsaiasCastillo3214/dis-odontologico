@@ -9,13 +9,18 @@ import * as api from '../lib/api'
 import type { AdminBranch, AdminEvent, AdminOrganization, AdminOverview, AdminUser,
   AdminNewUser, AdminUserUpdate } from '../types'
 import Modal from './Modal'
+import AdminCatalogWorkspace, { type CatalogTab } from './AdminCatalogWorkspace'
 
-type Tab = 'users' | 'branches' | 'organizations' | 'audit'
+type Tab = 'users' | 'branches' | 'organizations' | 'audit' | CatalogTab
 type Editor = 'new-user' | 'edit-user' | 'new-branch' | 'edit-branch' | 'new-org' | 'edit-org' | null
 const tabs: { id: Tab; label: string; icon: typeof UsersRound }[] = [
   { id: 'users', label: 'Usuarios y permisos', icon: UsersRound },
   { id: 'branches', label: 'Sucursales', icon: MapPin },
   { id: 'organizations', label: 'Clínicas', icon: Building2 },
+  { id: 'professionals', label: 'Profesionales', icon: UserRound },
+  { id: 'specialties', label: 'Especialidades', icon: BadgeCheck },
+  { id: 'services', label: 'Prestaciones', icon: ClipboardList },
+  { id: 'tariffs', label: 'Aranceles', icon: SlidersHorizontal },
   { id: 'audit', label: 'Bitácora', icon: FileClock },
 ]
 const emptyUser = (): AdminNewUser => ({
@@ -199,12 +204,14 @@ export default function AdministrationWorkspace({ organizationId, isSuperuser, o
         <div className="adm-heading">
           <div><p className="adm-eyebrow">GESTIÓN CENTRALIZADA</p>
             <h3>{tabs.find(x => x.id === tab)?.label}</h3>
-            <p>{tab === 'users' ? 'Cuentas y permisos independientes para cada clínica.' : tab === 'branches' ? 'Direcciones y centros de atención administrados.' : tab === 'organizations' ? 'Datos institucionales y configuración de la clínica.' : 'Historial de acciones administrativas registradas.'}</p>
+            <p>{tab === 'users' ? 'Cuentas y permisos independientes para cada clínica.' : tab === 'branches' ? 'Direcciones y centros de atención administrados.' : tab === 'organizations' ? 'Datos institucionales y configuración de la clínica.' : tab === 'professionals' ? 'Perfiles, especialidades y habilitación de sucursales.' : tab === 'specialties' ? 'Catálogo global de especialidades odontológicas.' : tab === 'services' ? 'Prestaciones y códigos de servicio propios de tu clínica.' : tab === 'tariffs' ? 'Precios por sucursal y vigencias en pesos chilenos.' : 'Historial de acciones administrativas registradas.'}</p>
           </div>
           {tab === 'users' && <button className="btn btn-primary" type="button" onClick={startNewUser}><UserRoundPlus size={17}/> Nuevo usuario</button>}
           {tab === 'branches' && <button className="btn btn-primary" type="button" onClick={() => editBranch()}><Plus size={17}/> Nueva sucursal</button>}
           {tab === 'organizations' && isSuperuser && <button className="btn btn-primary" type="button" onClick={() => editOrg()}><Plus size={17}/> Nueva clínica</button>}
         </div>
+
+        {(['professionals','specialties','services','tariffs'] as Tab[]).includes(tab) && <AdminCatalogWorkspace key={`${orgId}:${tab}`} tab={tab as CatalogTab} organizationId={orgId} branches={branches} isSuperuser={isSuperuser} onChanged={() => void refresh(orgId)}/> }
 
         {tab === 'users' && <>
           <div className="adm-search"><Search size={17}/><input aria-label="Buscar usuario" placeholder="Buscar por nombre, usuario, correo o rol…" value={search} onChange={e => setSearch(e.target.value)}/><SlidersHorizontal size={16}/></div>

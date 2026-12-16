@@ -217,3 +217,6 @@ INSTALLED_APPS += ["apps.estimates.apps.EstimatesConfig"]
 
 # DIS Administración 1.0 — app independiente.
 INSTALLED_APPS += ["apps.administration.apps.AdministrationConfig"]
+
+# DIS Administración 1.1 (módulo aditivo).
+INSTALLED_APPS += ["apps.admin_catalog.apps.AdminCatalogConfig"]

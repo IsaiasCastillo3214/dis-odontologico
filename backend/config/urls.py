@@ -38,3 +38,7 @@ urlpatterns += [_est_path("api/v1/clinical/", _est_include("apps.estimates.urls"
 # DIS Administración 1.0 — rutas específicas.
 from django.urls import include as _admin_include, path as _admin_path
 urlpatterns += [_admin_path("api/v1/administration/", _admin_include("apps.administration.urls"))]
+
+# DIS Administración 1.1 (rutas separadas).
+from django.urls import include as _catalog_include, path as _catalog_path
+urlpatterns += [_catalog_path("api/v1/administration/catalog/", _catalog_include("apps.admin_catalog.urls"))]

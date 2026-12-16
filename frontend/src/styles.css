@@ -330,3 +330,28 @@
 .adm-notice{border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:12px;line-height:1.5}.adm-notice button{border:0;background:none;color:inherit;margin-left:auto}.adm-success{background:#effbf5;color:#218568;border:1px solid #c8ebd8}.adm-danger{background:#fff0f0;color:#a94444;border:1px solid #f3cccc}.adm-error,.adm-loading{padding:35px;display:flex;align-items:center;justify-content:center;gap:15px;color:#8294a5}.adm-form{display:grid;gap:23px}.adm-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.adm-form-section{border:1px solid #e8eef1;padding:16px;border-radius:12px}.adm-form-section h4{display:flex;align-items:center;gap:8px;margin:0;color:#30495c;font-size:13px}.adm-form-section p{font-size:11px;margin:7px 0 13px;color:#96a4b0}.adm-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.adm-check{display:flex;align-items:center;gap:8px;border:1px solid #e5eaf0;border-radius:9px;padding:10px 11px;font-size:11px;color:#5b7285;cursor:pointer}.adm-check:has(input:checked){background:#eefbf6;border-color:#b0e3d5;color:#0b8f73}.adm-check input,.adm-switch input{accent-color:#0e9a83}.adm-check span{flex:1}.adm-switch{display:flex;gap:9px;align-items:center;font-size:12px;color:#637b8c;margin-top:12px;cursor:pointer}.adm-form-hint{display:flex;align-items:center;gap:8px;color:#8398a4;font-size:11px;margin:0}.adm-form-actions{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #ebf0f4;padding-top:17px}
 @media(max-width:960px){.adm-stat{padding:15px;gap:10px}.adm-stat-icon{width:42px;height:42px}.adm-stats{gap:9px}.adm-content{padding:18px}.adm-hero{padding:25px}}
 @media(max-width:650px){.adm-hero{padding:25px 20px;min-height:145px}.adm-hero-icon{display:none}.adm-toolbar{flex-wrap:wrap}.adm-selector select{min-width:120px;max-width:230px}.adm-stats{grid-template-columns:1fr;gap:8px}.adm-stat{padding:12px}.adm-stat strong{font-size:23px}.adm-tabs{padding:8px 7px 0}.adm-tab{padding:11px;gap:5px;font-size:10px}.adm-tab svg{width:14px}.adm-heading{align-items:flex-start;flex-direction:column}.adm-heading>.btn{align-self:flex-start}.adm-form-grid,.adm-check-grid{grid-template-columns:1fr}.adm-org-card{flex-wrap:wrap;padding:14px}.adm-org-card>.btn{width:100%}.adm-audit-item time{display:none}}
+
+/* Administración 1.1: profesionales, especialidades y aranceles. */
+.ac-workspace{display:grid;gap:17px;min-width:0}
+.ac-toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ac-actions{display:flex;gap:9px;flex-wrap:wrap}
+.ac-metric{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;color:#6b8591}
+.ac-metric svg{color:#119a83}.ac-metric strong{font-size:22px;color:#243b4b}
+.ac-hint{display:flex;align-items:flex-start;gap:10px;border:1px solid #dbece7;background:#f2faf7;color:#426c65;padding:13px 15px;border-radius:11px;font-size:11px;line-height:1.65}
+.ac-hint svg{flex-shrink:0;color:#159580;margin-top:1px}
+.ac-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:13px}
+.ac-card{border:1px solid #e3eaef;border-radius:15px;background:#fff;padding:19px;display:flex;flex-direction:column;gap:12px;min-height:199px;box-shadow:0 6px 15px #193a4b06}
+.ac-card-icon{height:38px;width:38px;border-radius:11px;background:#e7f5f0;color:#158e80;display:grid;place-items:center}
+.ac-card small{display:block;color:#98a9b5;font-size:10px;font-weight:700;letter-spacing:.5px}
+.ac-card h4{font-size:15px;color:#23465a;margin:5px 0 7px}
+.ac-card p{font-size:11px;color:#7a94a2;margin:4px 0;line-height:1.5}
+.ac-card-foot{margin-top:auto;border-top:1px solid #e9eff3;padding-top:13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ac-person{display:grid;gap:5px}.ac-person strong{font-size:12px;color:#244253}.ac-person small{font-size:10px;color:#8ba3af}
+.ac-price{font-weight:800;font-size:13px;color:#15796b}.ac-table{min-width:760px}
+.ac-filter-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ac-filter-row .adm-search{margin-bottom:0;flex:1}
+.ac-filter-select{display:flex;align-items:center;gap:7px;color:#8097a2;font-size:11px}
+.ac-filter-select select{border:1px solid #e3eaf0;border-radius:9px;background:white;color:#3a5466;padding:11px 8px;max-width:230px}
+.ac-fieldset{border:0;padding:0;min-width:0;display:grid;gap:16px;margin:0}
+.ac-fieldset:disabled{opacity:.6}
+@media(max-width:650px){.ac-toolbar{align-items:stretch}.ac-actions{width:100%}.ac-actions .btn{flex:1}.ac-filter-select{width:100%}.ac-filter-select select{max-width:none;flex:1}.ac-table{min-width:680px}}

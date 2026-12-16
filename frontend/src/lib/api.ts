@@ -414,3 +414,61 @@ export function adminEvents(organization: string): Promise<AdminEvent[]> {
   return request<{ results: AdminEvent[] }>(`/administration/events/${adminQuery(organization)}`)
     .then(data => data.results)
 }
+
+// Administración 1.1: API separada del panel 1.0, pero con el mismo control CSRF.
+import type {
+  AdminProfessional, AdminProfessionalPayload, AdminSpecialty,
+  AdminService, AdminServicePayload, AdminTariff, AdminTariffPayload,
+} from '../types'
+
+const catalogQuery = (organization: string) => query({ organization })
+export async function catalogProfessionals(organization: string): Promise<AdminProfessional[]> {
+  const data = await request<{results: AdminProfessional[]}>(`/administration/catalog/professionals/${catalogQuery(organization)}`)
+  return data.results
+}
+export function catalogCreateProfessional(payload: AdminProfessionalPayload): Promise<AdminProfessional> {
+  return request<AdminProfessional>('/administration/catalog/professionals/', {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export function catalogUpdateProfessional(id: string, organization: string,
+  payload: Partial<Omit<AdminProfessionalPayload, 'user' | 'organization'>> & { is_active?: boolean }): Promise<AdminProfessional> {
+  return request<AdminProfessional>(`/administration/catalog/professionals/${id}/${catalogQuery(organization)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  })
+}
+export async function catalogSpecialties(organization: string): Promise<{results: AdminSpecialty[]; can_manage: boolean}> {
+  return request<{results: AdminSpecialty[]; can_manage: boolean}>(`/administration/catalog/specialties/${catalogQuery(organization)}`)
+}
+export function catalogCreateSpecialty(payload: {organization: string; code: string; name: string; description: string}): Promise<AdminSpecialty> {
+  return request<AdminSpecialty>('/administration/catalog/specialties/', {method: 'POST', body: JSON.stringify(payload)})
+}
+export function catalogUpdateSpecialty(id: string, organization: string,
+  payload: Partial<Pick<AdminSpecialty, 'name' | 'description' | 'is_active'>>): Promise<AdminSpecialty> {
+  return request<AdminSpecialty>(`/administration/catalog/specialties/${id}/${catalogQuery(organization)}`,
+    {method: 'PATCH', body: JSON.stringify(payload)})
+}
+export async function catalogServices(organization: string): Promise<AdminService[]> {
+  const data = await request<{results: AdminService[]}>(`/administration/catalog/services/${catalogQuery(organization)}`)
+  return data.results
+}
+export function catalogCreateService(payload: AdminServicePayload): Promise<AdminService> {
+  return request<AdminService>('/administration/catalog/services/', {method: 'POST', body: JSON.stringify(payload)})
+}
+export function catalogUpdateService(id: string, organization: string,
+  payload: Partial<Omit<AdminServicePayload, 'organization' | 'code'>> & {is_active?: boolean}): Promise<AdminService> {
+  return request<AdminService>(`/administration/catalog/services/${id}/${catalogQuery(organization)}`,
+    {method: 'PATCH', body: JSON.stringify(payload)})
+}
+export async function catalogTariffs(organization: string): Promise<AdminTariff[]> {
+  const data = await request<{results: AdminTariff[]}>(`/administration/catalog/tariffs/${catalogQuery(organization)}`)
+  return data.results
+}
+export function catalogCreateTariff(payload: AdminTariffPayload): Promise<AdminTariff> {
+  return request<AdminTariff>('/administration/catalog/tariffs/', {method: 'POST', body: JSON.stringify(payload)})
+}
+export function catalogUpdateTariff(id: string, organization: string,
+  payload: {is_active?: boolean; valid_until?: string | null}): Promise<AdminTariff> {
+  return request<AdminTariff>(`/administration/catalog/tariffs/${id}/${catalogQuery(organization)}`,
+    {method: 'PATCH', body: JSON.stringify(payload)})
+}

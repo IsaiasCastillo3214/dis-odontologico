@@ -304,3 +304,37 @@ export type AdminNewUser = {
 export type AdminUserUpdate = Partial<Pick<AdminUser,
   'first_name' | 'last_name' | 'email' | 'is_active' | 'membership_active' |
   'roles' | 'branches' | 'all_branches_access'>>
+
+/** Administración 1.1 - perfiles profesionales existentes y catálogo administrativo. */
+export type AdminProfessional = {
+  user_id: string; username: string; full_name: string;
+  user_active: boolean; membership_active: boolean;
+  professional_id: string | null; rut: string; profession: string;
+  registration_number: string; is_active: boolean; specialties: string[];
+  branches: string[]; all_branches_access: boolean; shared_profile: boolean
+}
+export type AdminProfessionalPayload = {
+  organization: string; user: string; rut: string; profession: string;
+  registration_number: string; specialties: string[]; branches: string[];
+  all_branches_access: boolean
+}
+export type AdminSpecialty = {
+  id: string; code: string; name: string; description: string; is_active: boolean
+}
+export type AdminService = {
+  id: string; organization: string; code: string; name: string; category: string;
+  description: string; default_duration_minutes: number; is_active: boolean
+}
+export type AdminServicePayload = {
+  organization: string; code: string; name: string; category: string;
+  description: string; default_duration_minutes: number
+}
+export type AdminTariff = {
+  id: string; service: string; service_name: string; service_code: string;
+  branch: string; branch_name: string; price_clp: number; valid_from: string;
+  valid_until: string | null; is_active: boolean
+}
+export type AdminTariffPayload = {
+  organization: string; service: string; branch: string; price_clp: number;
+  valid_from: string; valid_until: string | null; replace_previous: boolean
+}
