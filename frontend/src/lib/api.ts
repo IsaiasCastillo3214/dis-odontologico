@@ -288,3 +288,14 @@ export async function clinicalAudit(branchId: string, patientId: string): Promis
 export async function clinicalAppointments(branchId: string, patientId: string): Promise<ClinicalAppointment[]> {
   return request<ClinicalAppointment[]>(`/clinical/patients/${patientId}/appointments/${query({ branch: branchId })}`)
 }
+
+// Odontograma 1.0 - protege la historia clínica con la misma sesión/CSRF.
+import type { OdontogramChange, OdontogramSnapshot } from '../types'
+export async function odontogram(branchId: string, patientId: string): Promise<OdontogramSnapshot> {
+  return request<OdontogramSnapshot>(`/clinical/patients/${patientId}/odontogram/${query({ branch: branchId })}`)
+}
+export async function saveOdontogramChange(branchId: string, patientId: string, payload: OdontogramChange): Promise<OdontogramSnapshot> {
+  return request<OdontogramSnapshot>(`/clinical/patients/${patientId}/odontogram/${query({ branch: branchId })}`, {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}

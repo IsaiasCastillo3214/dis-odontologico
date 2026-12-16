@@ -205,3 +205,6 @@ CSRF_COOKIE_HTTPONLY = True
 
 # Ficha Clínica 1.0 - módulo independiente.
 INSTALLED_APPS += ["apps.clinical.apps.ClinicalConfig"]
+
+# Odontograma 1.0: aplicación clínica independiente.
+INSTALLED_APPS += ["apps.odontogram.apps.OdontogramConfig"]

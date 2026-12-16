@@ -179,3 +179,32 @@ export type ClinicalNote = {
 }
 export type ClinicalAudit = { id: string; changed_fields: ClinicalHistoryField[]; changed_by: string; created_at: string }
 export type ClinicalAppointment = { id: string; status: string; start_at: string }
+
+// Odontograma 1.0: una posición FDI sin evaluación NO implica diente presente o sano.
+export type ToothState = 'UNASSESSED' | 'PRESENT' | 'MISSING' | 'EXTRACTED' | 'AGENESIS' | 'UNERUPTED' | 'IMPACTED' | 'IMPLANT'
+export type ToothFinding = 'CARIES' | 'RESTORATION' | 'SEALANT' | 'CROWN' | 'ENDODONTIC' | 'FRACTURE' | 'WEAR' | 'MOBILITY' | 'OTHER'
+export type ToothSurface = 'WHOLE' | 'M' | 'D' | 'V' | 'L' | 'O' | 'I'
+export type OdontogramAction = 'SET_STATE' | 'ADD_FINDING' | 'RESOLVE_FINDING' | 'ADD_SUPERNUMERARY' | 'VOID_EVENT'
+export type OdontogramFinding = {
+  id: string; tooth_code: string; finding: ToothFinding; surface: ToothSurface
+  note: string; author: string; created_at: string
+}
+export type OdontogramTooth = {
+  code: string; dentition: 'PERMANENT' | 'PRIMARY'; reference_tooth: string
+  state: ToothState; findings: OdontogramFinding[]; last_update: string | null
+}
+export type OdontogramEvent = {
+  id: string; action: OdontogramAction; tooth_code: string; reference_tooth: string
+  state: string; finding: string; surface: string; target_event: string | null
+  note: string; author: string; created_at: string; voided: boolean
+}
+export type OdontogramSnapshot = {
+  patient_id: string; version: number; updated_at: string | null; updated_by: string | null
+  teeth: OdontogramTooth[]; events_total: number; events: OdontogramEvent[]
+}
+export type OdontogramChange =
+  | { action: 'SET_STATE'; tooth_code: string; state: Exclude<ToothState,'UNASSESSED'>; note: string; expected_version: number }
+  | { action: 'ADD_FINDING'; tooth_code: string; finding: ToothFinding; surface: ToothSurface; note: string; expected_version: number }
+  | { action: 'RESOLVE_FINDING'; tooth_code: string; target_event: string; note: string; expected_version: number }
+  | { action: 'ADD_SUPERNUMERARY'; reference_tooth: string; note: string; expected_version: number }
+  | { action: 'VOID_EVENT'; target_event: string; note: string; expected_version: number }

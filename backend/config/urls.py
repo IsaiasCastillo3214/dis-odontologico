@@ -22,3 +22,7 @@ urlpatterns += [
 # Ficha Clínica 1.0 - endpoints clínicos protegidos.
 from django.urls import include as _clinical_include, path as _clinical_path
 urlpatterns += [_clinical_path("api/v1/clinical/", _clinical_include("apps.clinical.urls"))]
+
+# Odontograma 1.0: URL clínica independiente; no modifica las rutas existentes.
+from django.urls import include as _odontogram_include, path as _odontogram_path
+urlpatterns += [_odontogram_path("api/v1/clinical/", _odontogram_include("apps.odontogram.urls"))]

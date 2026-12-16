@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   AlertCircle, BookOpenCheck, Check, ChevronRight, ClipboardPenLine, Clock,
   FileHeart, History, LoaderCircle, LockKeyhole, Search, ShieldCheck,
-  Stethoscope, UserRound, RotateCcw, PencilLine,
+  Stethoscope, UserRound, RotateCcw, PencilLine, Scan,
 } from 'lucide-react'
 import * as api from '../lib/api'
+import OdontogramWorkspace from './OdontogramWorkspace'
 import type {
   ClinicalAppointment, ClinicalAudit, ClinicalEligiblePatient, ClinicalHistory,
   ClinicalHistoryField, ClinicalNote,
@@ -19,7 +20,7 @@ const SECTIONS: { id: ClinicalHistoryField; title: string; hint: string }[] = [
   { id: 'clinical_alerts', title: 'Alertas clínicas', hint: 'Precauciones que el equipo clínico debe conocer.' },
 ]
 const EMPTY = Object.fromEntries(SECTIONS.map(({ id }) => [id, ''])) as Record<ClinicalHistoryField, string>
-type Tab = 'history' | 'notes' | 'audit'
+type Tab = 'history' | 'notes' | 'audit' | 'odontogram'
 type Flash = { text: string; kind: 'good' | 'bad' }
 
 function stamp(date: string | null): string {
@@ -181,7 +182,9 @@ export default function ClinicalWorkspace({ branchId, branchName, initialPatient
               <button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'active' : ''} type="button" onClick={() => setTab('history')}><BookOpenCheck size={17}/> Antecedentes</button>
               <button role="tab" aria-selected={tab === 'notes'} className={tab === 'notes' ? 'active' : ''} type="button" onClick={() => setTab('notes')}><ClipboardPenLine size={17}/> Evoluciones <span>{notes.length}</span></button>
               <button role="tab" aria-selected={tab === 'audit'} className={tab === 'audit' ? 'active' : ''} type="button" onClick={() => setTab('audit')}><History size={17}/> Auditoría</button>
+              <button role="tab" aria-selected={tab === 'odontogram'} className={tab === 'odontogram' ? 'active' : ''} type="button" onClick={() => setTab('odontogram')}><Scan size={17}/> Odontograma</button>
             </div>
+            {tab === 'odontogram' && <OdontogramWorkspace key={`${branchId}:${patientId}`} branchId={branchId} patientId={patientId} patientName={patient?.full_name || ''} />}
             {tab === 'history' && <form onSubmit={(e) => { void saveHistory(e) }}>
               <div className="clinical-section-title"><div><h3>Antecedentes del paciente</h3><p>Información aportada durante la anamnesis. Documenta con claridad la fuente cuando corresponda.</p></div></div>
               <div className="clinical-form-grid">{SECTIONS.map(({ id, title, hint }) => <label className="clinical-field" key={id}>
