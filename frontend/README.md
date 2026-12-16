@@ -18,3 +18,9 @@ El módulo clínico requiere que esté instalada y migrada la aplicación Django
 **No utiliza `localStorage` para almacenar antecedentes clínicos** ni acepta que perfiles exclusivamente administrativos entren a esa sección. El backend verifica autorización para cada petición; ocultar el menú no constituye una barrera de seguridad.
 
 Versión de desarrollo para **pruebas con información ficticia**, no habilitada para atención clínica real sin verificaciones adicionales.
+
+## Presupuestos 1.0 (frontend v0.8.0)
+
+Nueva pestaña **Ficha clínica → Presupuestos**. Consulta la guía del paquete `LEEME_INSTALACION.md` para configurar la app Django `apps.estimates` y ejecutar las migraciones.
+
+Los valores se expresan como enteros CLP y se ingresan manualmente; este módulo no cobra, no determina impuestos y no sustituye la firma o consentimiento del paciente.

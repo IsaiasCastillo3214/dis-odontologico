@@ -30,3 +30,11 @@ urlpatterns += [_odontogram_path("api/v1/clinical/", _odontogram_include("apps.o
 # Diagnósticos y planes: rutas clínicas propias, sin alterar las anteriores.
 from django.urls import include as _treatment_include, path as _treatment_path
 urlpatterns += [_treatment_path("api/v1/clinical/", _treatment_include("apps.treatment.urls"))]
+
+# Presupuestos: rutas del módulo independiente.
+from django.urls import include as _est_include, path as _est_path
+urlpatterns += [_est_path("api/v1/clinical/", _est_include("apps.estimates.urls"))]
+
+# DIS Administración 1.0 — rutas específicas.
+from django.urls import include as _admin_include, path as _admin_path
+urlpatterns += [_admin_path("api/v1/administration/", _admin_include("apps.administration.urls"))]

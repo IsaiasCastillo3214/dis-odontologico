@@ -345,3 +345,72 @@ export function updateTreatmentProcedure(branchId: string, patientId: string, pl
     method: 'POST', body: JSON.stringify({ status, expected_version, reason, ...(appointment ? { appointment } : {}) }),
   })
 }
+
+// Presupuestos odontológicos 1.0. La autorización se valida en el backend.
+import type { Estimate, EstimateCollection, EstimateDraft, EstimateStatus } from '../types'
+const estimatePath = (branchId: string, patientId: string, rest = '') =>
+  `/clinical/patients/${patientId}/estimates/${rest}${query({ branch: branchId })}`
+
+export function estimates(branchId: string, patientId: string): Promise<EstimateCollection> {
+  return request<EstimateCollection>(estimatePath(branchId, patientId))
+}
+export function createEstimate(branchId: string, patientId: string, plan_id: string): Promise<Estimate> {
+  return request<Estimate>(estimatePath(branchId, patientId), {
+    method: 'POST', body: JSON.stringify({ plan_id }),
+  })
+}
+export function saveEstimate(branchId: string, patientId: string, id: string, payload: EstimateDraft): Promise<Estimate> {
+  return request<Estimate>(estimatePath(branchId, patientId, `${id}/update/`), {
+    method: 'POST', body: JSON.stringify(payload),
+  })
+}
+export function estimateStatus(branchId: string, patientId: string, id: string, expected_version: number,
+  status: EstimateStatus, reason = '', method = '', reference = ''): Promise<Estimate> {
+  return request<Estimate>(estimatePath(branchId, patientId, `${id}/status/`), {
+    method: 'POST', body: JSON.stringify({ expected_version, status, reason,
+      ...(status === 'ACCEPTED' ? { decision_method: method, decision_reference: reference } : {}),
+    }),
+  })
+}
+
+// Administración 1.0: cuentas, permisos y clínicas. La API aplica autorización real.
+import type { AdminOverview, AdminUser, AdminNewUser, AdminUserUpdate,
+  AdminBranch, AdminOrganization, AdminEvent } from '../types'
+const adminQuery = (org: string) => query({ organization: org })
+export function adminOverview(organization = ''): Promise<AdminOverview> {
+  return request<AdminOverview>(`/administration/overview/${adminQuery(organization)}`)
+}
+export function adminUsers(organization: string): Promise<AdminUser[]> {
+  return request<{ results: AdminUser[] }>(`/administration/users/${adminQuery(organization)}`)
+    .then(data => data.results)
+}
+export function adminCreateUser(payload: AdminNewUser): Promise<AdminUser> {
+  return request<AdminUser>('/administration/users/', { method: 'POST', body: JSON.stringify(payload) })
+}
+export function adminUpdateUser(id: string, organization: string, payload: AdminUserUpdate): Promise<AdminUser> {
+  return request<AdminUser>(`/administration/users/${id}/${adminQuery(organization)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) })
+}
+export function adminCreateBranch(payload: {
+  organization: string; name: string; code: string; address: string; commune: string; region: string
+}): Promise<AdminBranch> {
+  return request<AdminBranch>('/administration/branches/', { method: 'POST', body: JSON.stringify(payload) })
+}
+export function adminUpdateBranch(id: string, payload: Partial<AdminBranch>): Promise<AdminBranch> {
+  return request<AdminBranch>(`/administration/branches/${id}/`,
+    { method: 'PATCH', body: JSON.stringify(payload) })
+}
+export function adminCreateOrganization(payload: {
+  name: string; legal_name: string; tax_id: string; email: string; phone: string
+}): Promise<AdminOrganization> {
+  return request<AdminOrganization>('/administration/organizations/',
+    { method: 'POST', body: JSON.stringify(payload) })
+}
+export function adminUpdateOrganization(id: string, payload: Partial<AdminOrganization>): Promise<AdminOrganization> {
+  return request<AdminOrganization>(`/administration/organizations/${id}/`,
+    { method: 'PATCH', body: JSON.stringify(payload) })
+}
+export function adminEvents(organization: string): Promise<AdminEvent[]> {
+  return request<{ results: AdminEvent[] }>(`/administration/events/${adminQuery(organization)}`)
+    .then(data => data.results)
+}

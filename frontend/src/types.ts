@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical'
+export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical' | 'administration'
 
 export type AuthUser = {
   id: string
@@ -247,3 +247,60 @@ export type ProcedurePayload = {
   description: string; tooth_code?: string; diagnosis?: string
   priority: ProcedurePriority; estimated_sessions: number; expected_version: number
 }
+
+/** Presupuestos clínicos 1.0 — importes enteros en CLP, sin cálculo automático de impuestos. */
+export type EstimateStatus = 'DRAFT' | 'ISSUED' | 'ACCEPTED' | 'REJECTED' | 'VOIDED'
+export type EstimateLine = {
+  id: string; treatment_item: string; description: string; tooth_code: string
+  quantity: number; unit_price: number; line_total: number
+}
+export type EstimateEvent = {
+  id: string; action: string; author: string; reason: string
+  from_status: string; to_status: string; snapshot: Record<string, unknown>; created_at: string
+}
+export type Estimate = {
+  id: string; number: string; branch_id: string; patient_id: string; plan_id: string
+  plan_version: number; plan_title: string; status: EstimateStatus; version: number; currency: 'CLP'
+  valid_until: string; notes: string; subtotal: number; discount_amount: number; total: number
+  created_by: string; created_at: string; updated_at: string; issued_at: string | null
+  decided_at: string | null; lines: EstimateLine[]; events: EstimateEvent[]
+}
+export type EstimateCollection = { patient_id: string; branch_id: string; estimates: Estimate[] }
+export type EstimateDraft = {
+  expected_version: number; notes: string; valid_until: string; discount_amount: number
+  lines: Pick<EstimateLine, 'id' | 'quantity' | 'unit_price'>[]
+}
+
+/** Administración 1.0: los permisos se vuelven a comprobar en Django. */
+export type AdminOrganization = {
+  id: string; name: string; legal_name: string; tax_id: string;
+  email: string; phone: string; is_active: boolean
+}
+export type AdminBranch = Branch & {
+  organization: string; code: string; address: string; commune: string;
+  region: string; is_active: boolean
+}
+export type AdminUser = {
+  id: string; membership_id: string; username: string; email: string;
+  first_name: string; last_name: string; is_active: boolean;
+  membership_active: boolean; roles: string[];
+  all_branches_access: boolean; branches: string[]
+}
+export type AdminRole = { code: string; name: string }
+export type AdminOverview = {
+  organization: AdminOrganization; organizations: AdminOrganization[];
+  branches: AdminBranch[]; roles: AdminRole[]; members_count: number;
+  users_active: number; can_create_organization: boolean; can_assign_admin: boolean
+}
+export type AdminEvent = {
+  id: string; action: string; target_type: string; target_id: string;
+  actor: string; summary: string; details: Record<string, unknown>; created_at: string
+}
+export type AdminNewUser = {
+  organization: string; username: string; email: string; password: string;
+  first_name: string; last_name: string; roles: string[];
+  branches: string[]; all_branches_access: boolean
+}
+export type AdminUserUpdate = Partial<Pick<AdminUser,
+  'first_name' | 'last_name' | 'email' | 'is_active' | 'membership_active' |
+  'roles' | 'branches' | 'all_branches_access'>>

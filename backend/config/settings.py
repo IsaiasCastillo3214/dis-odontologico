@@ -211,3 +211,9 @@ INSTALLED_APPS += ["apps.odontogram.apps.OdontogramConfig"]
 
 # Diagnósticos y Planes de Tratamiento 1.0 (configuración aditiva).
 INSTALLED_APPS += ["apps.treatment.apps.TreatmentConfig"]
+
+# Presupuestos odontológicos 1.0 (registro independiente).
+INSTALLED_APPS += ["apps.estimates.apps.EstimatesConfig"]
+
+# DIS Administración 1.0 — app independiente.
+INSTALLED_APPS += ["apps.administration.apps.AdministrationConfig"]

@@ -18,6 +18,7 @@ import AgendaViews, { type AgendaMode } from './components/AgendaViews'
 import FlowBoard from './components/FlowBoard'
 import ScheduleManager from './components/ScheduleManager'
 import ClinicalWorkspace from './components/ClinicalWorkspace'
+import AdministrationWorkspace from './components/AdministrationWorkspace'
 import { BOOKING_STATUS_LABELS, BOOKING_STATUS_CLASSES, availableFlowActions, type FlowTarget } from './lib/bookingFlow' 
 
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -30,6 +31,7 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'flow', label: 'Atenciones del día', icon: ClipboardCheck },
   { id: 'patients', label: 'Pacientes', icon: UsersRound },
   { id: 'schedules', label: 'Horarios profesionales', icon: Settings2 },
+  { id: 'administration', label: 'Administración', icon: ShieldCheck },
   { id: 'clinical', label: 'Ficha clínica', icon: FileHeart },
 ]
 const nextItems: { label: string; icon: LucideIcon }[] = [
@@ -144,6 +146,7 @@ function App() {
 
   const clinic = useMemo(() => clinics.find((c) => c.id === clinicId), [clinics, clinicId])
   const branch = useMemo(() => clinic?.branches.find((b) => b.id === branchId), [clinic, branchId])
+  const branchName = branch?.name ?? 'Sin sucursal seleccionada'
 
   useEffect(() => {
     let ignore = false
@@ -180,6 +183,12 @@ function App() {
   useEffect(() => {
     setBranchId((previous) => clinic?.branches.some((item) => item.id === previous) ? previous : clinic?.branches[0]?.id || '')
   }, [clinic])
+
+  const reloadOrganizations = useCallback(async () => {
+    const data = await api.organizations()
+    setClinics(data)
+    setClinicId((previous) => data.some((c) => c.id === previous) ? previous : data[0]?.id || '')
+  }, [])
 
   const loadDirectory = useCallback(async () => {
     if (!branchId) return
@@ -352,8 +361,8 @@ function App() {
     clinical: isAdmin || roleCodes.has('DENTIST'),
   }
 
-  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
-  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'clinical' ? 'Antecedentes, evoluciones y odontograma' : 'Directorio de pacientes'
+  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'administration' ? 'Administración' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
+  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'administration' ? 'Usuarios, clínicas, sucursales y permisos' : view === 'clinical' ? 'Antecedentes, evoluciones y odontograma' : 'Directorio de pacientes'
 
   return (
     <div className="app-shell">
@@ -363,7 +372,7 @@ function App() {
         <div className="sidebar-middle">
           <div className="sidebar-group-label">ESPACIO DE TRABAJO</div>
           <nav aria-label="Navegación principal" className="nav-list">
-            {navItems.filter(({id}) => (id !== 'schedules' || isAdmin) && (id !== 'clinical' || isClinician)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
+            {navItems.filter(({id}) => (id !== 'schedules' || isAdmin) && (id !== 'administration' || isAdmin) && (id !== 'clinical' || isClinician)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
           </nav>
           <div className="sidebar-group-label sidebar-group-spaced">PRÓXIMAMENTE</div>
           <div className="nav-list">
@@ -393,10 +402,10 @@ function App() {
             <div className="context-role"><ShieldCheck size={15} />{currentRole}</div>
           </div>
 
-          {!clinics.length ? <div className="surface no-branch"><Building2 size={30} /><h2>No hay clínicas asignadas</h2><p>Tu cuenta no tiene organizaciones disponibles. Un administrador debe asociarte a una clínica activa.</p></div> : !branch ? <div className="surface no-branch"><MapPin size={30} /><h2>Sin sucursales disponibles</h2><p>Selecciona una clínica con sucursales habilitadas.</p></div> : (
+          {!clinics.length && !(view === 'administration' && isAdmin) ? <div className="surface no-branch"><Building2 size={30} /><h2>No hay clínicas asignadas</h2><p>Tu cuenta no tiene organizaciones disponibles. Un administrador debe asociarte a una clínica activa.</p></div> : !branch && !(view === 'administration' && isAdmin) ? <div className="surface no-branch"><MapPin size={30} /><h2>Sin sucursales disponibles</h2><p>Selecciona una clínica con sucursales habilitadas.</p></div> : (
             <>
               {view === 'dashboard' && <>
-                <div className="hero-dashboard"><div className="hero-motif"><Activity size={160} strokeWidth={0.55} /></div><div className="hero-info"><div className="hero-eyebrow"><span /> CENTRO CLÍNICO ACTIVO</div><h2>¡Hola, {firstName}! <span>👋</span></h2><p>Aquí tienes lo que está pasando en tu clínica. Una jornada bien organizada comienza aquí.</p><div className="hero-meta"><MapPin size={15} /> {branch.name} <span>·</span> {dateChile(`${date}T12:00:00-03:00`)}</div></div><button type="button" className="hero-action" onClick={() => { setView('agenda'); setBookingForm({ date }) }}><Plus size={18} /> Nueva cita <ArrowRight size={17} /></button></div>
+                <div className="hero-dashboard"><div className="hero-motif"><Activity size={160} strokeWidth={0.55} /></div><div className="hero-info"><div className="hero-eyebrow"><span /> CENTRO CLÍNICO ACTIVO</div><h2>¡Hola, {firstName}! <span>👋</span></h2><p>Aquí tienes lo que está pasando en tu clínica. Una jornada bien organizada comienza aquí.</p><div className="hero-meta"><MapPin size={15} /> {branchName} <span>·</span> {dateChile(`${date}T12:00:00-03:00`)}</div></div><button type="button" className="hero-action" onClick={() => { setView('agenda'); setBookingForm({ date }) }}><Plus size={18} /> Nueva cita <ArrowRight size={17} /></button></div>
                 <div className="section-row"><div><p className="eyebrow">TU JORNADA</p><h2 className="section-title">Resumen del día</h2></div><div className="dashboard-date"><input aria-label="Fecha del resumen" type="date" value={date} onChange={(e) => setDate(e.target.value)} /><CalendarDays size={16} /></div></div>
                 <div className="stats-grid">
                   <StatCard icon={CalendarDays} label="Citas activas" count={activeBookings.length} caption="Para la fecha seleccionada" tone="indigo" />
@@ -468,17 +477,18 @@ function App() {
                 onRefresh={() => { void refreshAll() }}
               />}
 
+              {view === 'administration' && isAdmin && <AdministrationWorkspace organizationId={clinicId} isSuperuser={user.is_superuser} onReloadClinics={reloadOrganizations} />}
               {view === 'schedules' && isAdmin && <ScheduleManager
-                branchId={branchId} branchName={branch.name} professionals={professionals}
+                branchId={branchId} branchName={branchName} professionals={professionals}
                 onUpdated={() => { setSlots(null); setOverview(null); setOverviewRevision((n) => n + 1) }}
               />}
 
-              {view === 'clinical' && isClinician && <ClinicalWorkspace key={branchId} branchId={branchId} branchName={branch.name} initialPatientId={clinicalPatientId} />}
+              {view === 'clinical' && isClinician && <ClinicalWorkspace key={branchId} branchId={branchId} branchName={branchName} initialPatientId={clinicalPatientId} />}
               {view === 'clinical' && !isClinician && <div className="surface no-branch"><ShieldCheck size={28}/><h2>Acceso clínico restringido</h2><p>Solo los odontólogos autorizados pueden ingresar a las fichas clínicas.</p></div>}
 
               {view === 'patients' && <>
                 <div className="page-heading"><div><p className="eyebrow">DIRECTORIO CLÍNICO</p><h2>Personas primero.</h2><p>Consulta y actualiza la información administrativa de tus pacientes.</p></div><button type="button" className="btn btn-primary" onClick={() => setPatientForm('new')}><Plus size={18} /> Nuevo paciente</button></div>
-                <section className="surface patients-surface"><div className="patients-header"><div><h3>Pacientes registrados <span>{patientTotal}</span></h3><p>Pacientes asociados a {branch.name}</p></div><div className="search-input"><Search size={18} /><input type="search" aria-label="Buscar pacientes" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre, RUT o correo…" /></div></div>
+                <section className="surface patients-surface"><div className="patients-header"><div><h3>Pacientes registrados <span>{patientTotal}</span></h3><p>Pacientes asociados a {branchName}</p></div><div className="search-input"><Search size={18} /><input type="search" aria-label="Buscar pacientes" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre, RUT o correo…" /></div></div>
                   {loadingData && !patients.length ? <div className="loading-inline"><LoaderCircle className="spin" size={18} /> Cargando pacientes…</div> : filteredPatients.length ? <div className="table-scroll"><table className="data-table patients-table"><thead><tr><th>Paciente</th><th>Documento</th><th>Contacto</th><th>Estado</th><th></th></tr></thead><tbody>{filteredPatients.map((p) => <tr key={p.id}><td><div className="table-person"><Avatar name={p.full_name} /><div><strong>{p.full_name}</strong><small>{p.email || 'Sin correo registrado'}</small></div></div></td><td>{p.document_type === 'NONE' ? 'Sin documento' : p.document_number || '—'}</td><td>{p.phone || 'No informado'}</td><td><span className={`status-pill ${p.is_active ? 'status-confirmed' : 'status-cancelled'}`}><span className="status-bullet" />{p.is_active ? 'Activo' : 'Inactivo'}</span></td><td><button className="btn btn-secondary btn-small" type="button" onClick={() => setPatientForm(p)}>Editar</button>{isClinician && <button className="btn btn-secondary btn-small" type="button" onClick={() => { setClinicalPatientId(p.id); setView('clinical') }}>Ficha clínica</button>}</td></tr>)}</tbody></table></div> : <MiniEmpty icon={UsersRound} title={search ? 'No se encontraron coincidencias' : 'No hay pacientes registrados'} text={search ? 'Prueba otro nombre o documento.' : 'Comienza creando la primera ficha administrativa.'} />}</section>
               </>}
             </>
