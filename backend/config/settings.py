@@ -220,3 +220,6 @@ INSTALLED_APPS += ["apps.administration.apps.AdministrationConfig"]
 
 # DIS Administración 1.1 (módulo aditivo).
 INSTALLED_APPS += ["apps.admin_catalog.apps.AdminCatalogConfig"]
+
+# Caja 1.0 (módulo aditivo)
+INSTALLED_APPS += ["apps.cash.apps.CashConfig"]

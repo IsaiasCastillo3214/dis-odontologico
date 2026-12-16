@@ -472,3 +472,23 @@ export function catalogUpdateTariff(id: string, organization: string,
   return request<AdminTariff>(`/administration/catalog/tariffs/${id}/${catalogQuery(organization)}`,
     {method: 'PATCH', body: JSON.stringify(payload)})
 }
+
+
+// Caja 1.0 — operaciones administrativas internas por sucursal.
+import type { CashOverview, CashPayment, CashSession, CashCloseResult, CashMethod } from '../types'
+
+export function cashOverview(branch: string): Promise<CashOverview> {
+  return request<CashOverview>(`/cash/overview/${query({branch})}`)
+}
+export function cashOpenSession(branch: string, opening_cash_clp: number, opening_note: string): Promise<CashSession> {
+  return request<CashSession>('/cash/sessions/', {method:'POST', body:JSON.stringify({branch,opening_cash_clp,opening_note})})
+}
+export function cashCloseSession(branch: string, session: string, declared_cash_clp: number, closing_note: string): Promise<CashCloseResult> {
+  return request<CashCloseResult>(`/cash/sessions/${session}/close/`, {method:'POST',body:JSON.stringify({branch,declared_cash_clp,closing_note})})
+}
+export function cashRegisterPayment(payload: {branch:string;estimate_id:string;amount_clp:number;method:CashMethod;reference:string;note:string;client_token:string}): Promise<CashPayment> {
+  return request<CashPayment>('/cash/payments/', {method:'POST',body:JSON.stringify(payload)})
+}
+export function cashVoidPayment(branch: string, payment: string, reason: string): Promise<CashPayment> {
+  return request<CashPayment>(`/cash/payments/${payment}/void/`, {method:'POST',body:JSON.stringify({branch,reason})})
+}

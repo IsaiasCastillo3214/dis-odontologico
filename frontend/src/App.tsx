@@ -19,6 +19,8 @@ import FlowBoard from './components/FlowBoard'
 import ScheduleManager from './components/ScheduleManager'
 import ClinicalWorkspace from './components/ClinicalWorkspace'
 import AdministrationWorkspace from './components/AdministrationWorkspace'
+import CashWorkspace from './components/CashWorkspace'
+import './cash_styles.css'
 import { BOOKING_STATUS_LABELS, BOOKING_STATUS_CLASSES, availableFlowActions, type FlowTarget } from './lib/bookingFlow' 
 
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -33,9 +35,9 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'schedules', label: 'Horarios profesionales', icon: Settings2 },
   { id: 'administration', label: 'Administración', icon: ShieldCheck },
   { id: 'clinical', label: 'Ficha clínica', icon: FileHeart },
+  { id: 'cash', label: 'Caja y pagos', icon: CreditCard },
 ]
 const nextItems: { label: string; icon: LucideIcon }[] = [
-  { label: 'Caja y pagos', icon: CreditCard },
   { label: 'Laboratorio', icon: FlaskConical },
   { label: 'Reportes', icon: FileBarChart2 },
 ]
@@ -361,8 +363,8 @@ function App() {
     clinical: isAdmin || roleCodes.has('DENTIST'),
   }
 
-  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'administration' ? 'Administración' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
-  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'administration' ? 'Usuarios, clínicas, sucursales y permisos' : view === 'clinical' ? 'Antecedentes, evoluciones y odontograma' : 'Directorio de pacientes'
+  const headerTitle = view === 'dashboard' ? 'Panel principal' : view === 'agenda' ? 'Agenda clínica' : view === 'flow' ? 'Atenciones del día' : view === 'schedules' ? 'Horarios profesionales' : view === 'administration' ? 'Administración' : view === 'cash' ? 'Caja y pagos' : view === 'clinical' ? 'Ficha clínica' : 'Pacientes'
+  const headerSubtitle = view === 'dashboard' ? 'Vista general de tu centro de atención' : view === 'agenda' ? 'Organiza las citas de tu equipo' : view === 'flow' ? 'Recepción, espera y atención clínica' : view === 'schedules' ? 'Jornadas, descansos y excepciones del equipo' : view === 'administration' ? 'Usuarios, clínicas, sucursales y permisos' : view === 'cash' ? 'Cobros, saldos, arqueos y movimientos' : view === 'clinical' ? 'Antecedentes, evoluciones y odontograma' : 'Directorio de pacientes'
 
   return (
     <div className="app-shell">
@@ -372,7 +374,7 @@ function App() {
         <div className="sidebar-middle">
           <div className="sidebar-group-label">ESPACIO DE TRABAJO</div>
           <nav aria-label="Navegación principal" className="nav-list">
-            {navItems.filter(({id}) => (id !== 'schedules' || isAdmin) && (id !== 'administration' || isAdmin) && (id !== 'clinical' || isClinician)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
+            {navItems.filter(({id}) => (id !== 'schedules' || isAdmin) && (id !== 'administration' || isAdmin) && (id !== 'clinical' || isClinician) && (id !== 'cash' || flowRoles.reception)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-link ${view === id ? 'nav-active' : ''}`} onClick={() => { setView(id); setSidebarOpen(false) }}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{view === id && <span className="nav-indicator" />}</button>)}
           </nav>
           <div className="sidebar-group-label sidebar-group-spaced">PRÓXIMAMENTE</div>
           <div className="nav-list">
@@ -477,6 +479,7 @@ function App() {
                 onRefresh={() => { void refreshAll() }}
               />}
 
+              {view === 'cash' && flowRoles.reception && branchId && <CashWorkspace key={branchId} branchId={branchId} branchName={branchName} isAdmin={isAdmin} />}
               {view === 'administration' && isAdmin && <AdministrationWorkspace organizationId={clinicId} isSuperuser={user.is_superuser} onReloadClinics={reloadOrganizations} />}
               {view === 'schedules' && isAdmin && <ScheduleManager
                 branchId={branchId} branchName={branchName} professionals={professionals}

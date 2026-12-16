@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical' | 'administration'
+export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical' | 'administration' | 'cash'
 
 export type AuthUser = {
   id: string
@@ -337,4 +337,34 @@ export type AdminTariff = {
 export type AdminTariffPayload = {
   organization: string; service: string; branch: string; price_clp: number;
   valid_from: string; valid_until: string | null; replace_previous: boolean
+}
+
+
+// Caja 1.0. No incluye documentos tributarios ni pagos en línea.
+export type CashMethod = 'CASH' | 'TRANSFER' | 'CARD'
+export type CashSession = {
+  id:string; branch:string; status:'OPEN'|'CLOSED'; opening_cash_clp:number;
+  expected_cash_clp:number|null; declared_cash_clp:number|null;
+  opened_by:string; opened_at:string; closed_at:string|null; closing_note:string;
+}
+export type CashPayment = {
+  id:string; session_id:string; estimate_id:string; estimate_number:string; patient_id:string;
+  amount_clp:number; method:CashMethod; reference:string; note:string;
+  status:'ACTIVE'|'VOIDED'; registered_by:string; registered_at:string;
+  voided_at:string|null; void_reason:string;
+}
+export type CashReceivable = {
+  id:string; number:string; patient_id:string; patient_name:string;
+  total_clp:number; paid_clp:number; balance_clp:number;
+}
+export type CashSummary = {
+  cash_clp:number; transfer_clp:number; card_clp:number; total_clp:number; expected_cash_clp:number;
+}
+export type CashOverview = {
+  branch:string; open_session:CashSession|null; summary:CashSummary|null;
+  sessions:CashSession[]; payments:CashPayment[]; receivables:CashReceivable[];
+  can_manage_sessions:boolean;
+}
+export type CashCloseResult = {
+  session:CashSession; difference_cash_clp:number; summary:CashSummary;
 }

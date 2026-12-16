@@ -42,3 +42,7 @@ urlpatterns += [_admin_path("api/v1/administration/", _admin_include("apps.admin
 # DIS Administración 1.1 (rutas separadas).
 from django.urls import include as _catalog_include, path as _catalog_path
 urlpatterns += [_catalog_path("api/v1/administration/catalog/", _catalog_include("apps.admin_catalog.urls"))]
+
+# Caja 1.0 (ruta separada)
+from django.urls import path as _cash_path, include as _cash_include
+urlpatterns += [_cash_path("api/v1/cash/", _cash_include("apps.cash.urls"))]
