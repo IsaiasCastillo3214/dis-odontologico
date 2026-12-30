@@ -223,3 +223,6 @@ INSTALLED_APPS += ["apps.admin_catalog.apps.AdminCatalogConfig"]
 
 # Caja 1.0 (módulo aditivo)
 INSTALLED_APPS += ["apps.cash.apps.CashConfig"]
+
+# Agendas 1.2 · recursos odontológicos opcionales
+INSTALLED_APPS += ["apps.agenda_resources"]

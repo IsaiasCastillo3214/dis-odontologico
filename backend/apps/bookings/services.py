@@ -120,22 +120,32 @@ def _save_with_validation(booking):
 
 def _conflict_to_api_error(exc):
     raise ValidationError({
-        "start_at": "El profesional ya tiene otra cita en ese horario. Actualice la disponibilidad."
+        "start_at": "El profesional o el sillón ya tiene una reserva en ese horario. Actualice la disponibilidad."
     }) from exc
 
 
-def create_booking(*, patient, professional, branch, start_at, end_at, created_by, administrative_note=""):
+def create_booking(*, patient, professional, branch, start_at, end_at, created_by,
+                   administrative_note="", chair_id=None, hold_token=None):
     try:
         with transaction.atomic():
             Professional.objects.select_for_update().get(pk=professional.pk)
             _validate_scope(patient, professional, branch)
             _validate_slot(professional, branch, start_at, end_at)
+            from apps.agenda_resources.services import (
+                validate_booking_resources, save_booking_chair, consume_hold,
+            )
+            chair, selected_hold = validate_booking_resources(
+                branch=branch, professional=professional, start_at=start_at, end_at=end_at,
+                user=created_by, chair_id=chair_id, hold_token=hold_token,
+            )
             booking = Appointment(
                 patient=patient, professional=professional, branch=branch,
                 start_at=start_at, end_at=end_at, created_by=created_by,
                 administrative_note=administrative_note,
             )
             _save_with_validation(booking)
+            save_booking_chair(booking, chair)
+            consume_hold(selected_hold)
             AppointmentStatusEvent.objects.create(
                 appointment=booking, from_status="", to_status=booking.status,
                 changed_by=created_by,
@@ -145,7 +155,8 @@ def create_booking(*, patient, professional, branch, start_at, end_at, created_b
         _conflict_to_api_error(exc)
 
 
-def reschedule_booking(*, booking, start_at, end_at, administrative_note=None):
+def reschedule_booking(*, booking, start_at, end_at, administrative_note=None,
+                       user=None, chair_id=None, hold_token=None):
     try:
         with transaction.atomic():
             Professional.objects.select_for_update().get(pk=booking.professional_id)
@@ -159,11 +170,25 @@ def reschedule_booking(*, booking, start_at, end_at, administrative_note=None):
                 booking.professional, booking.branch, start_at, end_at,
                 exclude_id=booking.pk,
             )
+            from apps.agenda_resources.models import AppointmentChair
+            from apps.agenda_resources.services import (
+                validate_booking_resources, save_booking_chair, consume_hold,
+            )
+            allocation = AppointmentChair.objects.filter(appointment=booking, is_active=True).first()
+            chosen_chair = chair_id if chair_id is not None else (str(allocation.chair_id) if allocation else None)
+            chair, selected_hold = validate_booking_resources(
+                branch=booking.branch, professional=booking.professional,
+                start_at=start_at, end_at=end_at, user=user or booking.created_by,
+                chair_id=chosen_chair, hold_token=hold_token,
+                exclude_booking_id=booking.pk,
+            )
             booking.start_at = start_at
             booking.end_at = end_at
             if administrative_note is not None:
                 booking.administrative_note = administrative_note
             _save_with_validation(booking)
+            save_booking_chair(booking, chair)
+            consume_hold(selected_hold)
             return booking
     except IntegrityError as exc:
         _conflict_to_api_error(exc)
@@ -202,6 +227,9 @@ def change_booking_status(*, booking, target, changed_by, cancellation_reason=""
         if target == Appointment.Status.CANCELLED:
             booking.cancellation_reason = cancellation_reason.strip()
         _save_with_validation(booking)
+        if target in (Appointment.Status.CANCELLED, Appointment.Status.NO_SHOW):
+            from apps.agenda_resources.services import deactivate_booking_chair
+            deactivate_booking_chair(booking)
         AppointmentStatusEvent.objects.create(
             appointment=booking, from_status=previous, to_status=target,
             changed_by=changed_by, note=note.strip(),

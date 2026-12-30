@@ -114,7 +114,10 @@ class AppointmentViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data
         self._require_write(fields["branch"])
-        booking = create_booking(**fields, created_by=request.user)
+        booking = create_booking(
+            **fields, created_by=request.user,
+            chair_id=request.data.get('chair'), hold_token=request.data.get('hold_token'),
+        )
         return Response(AppointmentReadSerializer(booking).data, status=status.HTTP_201_CREATED)
 
     def partial_update(self, request, pk=None):
@@ -122,7 +125,11 @@ class AppointmentViewSet(viewsets.GenericViewSet):
         self._require_write(original.branch)
         serializer = AppointmentRescheduleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        booking = reschedule_booking(booking=original, **serializer.validated_data)
+        booking = reschedule_booking(
+            booking=original, user=request.user,
+            chair_id=request.data.get('chair'), hold_token=request.data.get('hold_token'),
+            **serializer.validated_data,
+        )
         return Response(AppointmentReadSerializer(booking).data)
 
     @action(detail=True, methods=["post"])

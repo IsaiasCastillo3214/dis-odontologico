@@ -1,0 +1,43 @@
+/* Administración 1.2 · recursos de agenda. Prefijo aga- para evitar conflictos. */
+.aga-profile,.aga-chair-manager,.aga-own-schedule{display:flex;flex-direction:column;gap:16px}
+.aga-profile{border:1px solid var(--border,#e3e8ef);border-radius:16px;padding:18px;margin:16px 0;background:var(--surface,#fff)}
+.aga-profile-heading{display:flex;align-items:flex-start;gap:12px;margin:4px 0 8px}
+.aga-profile-heading>svg{flex-shrink:0;color:#197db5}
+.aga-profile-heading h4,.aga-chair-manager h4{font-size:1.05rem;margin:0 0 5px}
+.aga-profile-heading p,.aga-muted{color:var(--text-muted,#64748b);font-size:.86rem;line-height:1.5;margin:0}
+.aga-schedule-form,.aga-assignment-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end}
+.aga-schedule-form>.btn,.aga-assignment-form>.btn{min-height:40px}
+.aga-schedule-list,.aga-assignments{display:flex;flex-direction:column;gap:8px}
+.aga-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--border,#e7ebef);border-radius:10px;padding:10px 13px;font-size:.87rem}
+.aga-schedule-row span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.aga-schedule-row small{color:#64748b}
+.aga-schedule-row button{color:#1d6282;background:transparent;border:0;cursor:pointer;padding:5px}
+.aga-schedule-row>div{display:flex;gap:8px}
+.aga-success{font-size:.88rem;color:#138253}
+.aga-manager-toolbar,.aga-inline-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.aga-manager-toolbar .field{min-width:220px}
+.aga-manager-cols{display:grid;grid-template-columns:1fr 1.6fr;gap:22px}
+.aga-manager-cols>section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.aga-inline-form input{min-width:120px;flex:1;padding:10px;border:1px solid #d8e1ea;border-radius:8px}
+.aga-settings{border:1px solid #dae6ee;border-radius:12px;padding:14px;background:rgba(26,115,168,.04)}
+.aga-own-schedule{padding:22px}
+.aga-calendar{border:1px solid #dce5ee;border-radius:13px;padding:12px}
+.aga-calendar-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.aga-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.aga-calendar-day{border-radius:8px;padding:8px 3px;min-width:0;min-height:38px;font-size:.85rem;text-align:center;border:1px solid transparent;cursor:pointer}
+.aga-calendar-day.aga-off{background:#e5e7eb;color:#7a7e84;cursor:not-allowed}
+.aga-calendar-day.aga-available{background:#e0f5ea;color:#167342;border-color:#bee6cd}
+.aga-calendar-day.aga-blocked{background:#ffe8e8;color:#ae3030;border-color:#f7cece}
+.aga-calendar-day.aga-picked{outline:2px solid #1c83b3;outline-offset:1px}
+.aga-calendar-day.aga-padding{visibility:hidden;pointer-events:none}
+.aga-calendar-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:.73rem;color:#64748b;margin-bottom:6px}
+.aga-slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:7px}
+.aga-slot{border-radius:8px;border:1px solid #cae9d8;background:#ecf9f1;color:#116b3b;padding:9px 6px;font-size:.85rem;cursor:pointer}
+.aga-slot.aga-blocked,.aga-slot.aga-held{border-color:#ffd5d5;background:#fff0f0;color:#bd3e3e;cursor:not-allowed}
+.aga-slot.aga-slot-selected{outline:2px solid #247aa7}
+.aga-hold-indicator{padding:10px 12px;border-radius:8px;background:#e8f4fc;color:#185780;font-size:.85rem}
+.aga-legend{display:flex;gap:12px;flex-wrap:wrap;color:#64748b;font-size:.74rem}
+.aga-legend span::before{content:'';display:inline-block;margin-right:5px;width:8px;height:8px;border-radius:50%;background:#90bda4}
+.aga-legend span:nth-child(2)::before{background:#f16d6d}
+.aga-legend span:nth-child(3)::before{background:#a0a4a9}
+@media(max-width:760px){.aga-manager-cols{grid-template-columns:1fr}.aga-calendar-day{min-height:33px;padding:6px 0}.aga-schedule-form,.aga-assignment-form{grid-template-columns:repeat(2,minmax(0,1fr))}}

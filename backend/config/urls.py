@@ -46,3 +46,6 @@ urlpatterns += [_catalog_path("api/v1/administration/catalog/", _catalog_include
 # Caja 1.0 (ruta separada)
 from django.urls import path as _cash_path, include as _cash_include
 urlpatterns += [_cash_path("api/v1/cash/", _cash_include("apps.cash.urls"))]
+
+# Agendas 1.2 · API de retenciones y sillones
+urlpatterns.append(path("api/v1/", include("apps.agenda_resources.urls")))

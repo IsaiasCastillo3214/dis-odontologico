@@ -8,3 +8,12 @@ urlpatterns = [
     path('patients/<uuid:patient_id>/estimates/<uuid:estimate_id>/update/', EstimateUpdateView.as_view(), name='update'),
     path('patients/<uuid:patient_id>/estimates/<uuid:estimate_id>/status/', EstimateStatusView.as_view(), name='status'),
 ]
+
+# DIS Presupuestos 1.1: asociación explícita de aranceles vigentes.
+from .tariff_views import EstimateTariffCatalogView, EstimateApplyTariffView
+urlpatterns += [
+    path('patients/<uuid:patient_id>/estimates/tariffs/',
+         EstimateTariffCatalogView.as_view(), name='tariff-catalog'),
+    path('patients/<uuid:patient_id>/estimates/<uuid:estimate_id>/apply-tariff/',
+         EstimateApplyTariffView.as_view(), name='apply-tariff'),
+]

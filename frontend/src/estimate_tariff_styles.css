@@ -1,0 +1,8 @@
+/* Presupuestos 1.1: asignación explícita de aranceles (solo borradores). */
+.es-tariff-note { display:flex; align-items:center; gap:.5rem; margin:.4rem 0 1rem; padding:.7rem .9rem; border:1px solid var(--border, #d9e2ee); border-radius:10px; color:var(--muted, #48566c); font-size:.85rem; }
+.es-tariff-note span { flex:1; }
+.es-tariff-warning { margin:.4rem 0 1rem; padding:.7rem .9rem; border:1px solid #d69b65; border-radius:9px; font-size:.85rem; }
+.es-tariff-row { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin-top:.5rem; }
+.es-tariff-row select { min-width:170px; max-width:340px; flex:1; border:1px solid var(--border, #cdd6e1); background:var(--surface, #fff); color:inherit; border-radius:8px; padding:.45rem .6rem; font-size:.79rem; }
+.es-tariff-row .btn { white-space:nowrap; min-height:30px; }
+@media (max-width: 700px) { .es-tariff-row { flex-direction:column; align-items:stretch; } .es-tariff-row select { max-width:100%; } }

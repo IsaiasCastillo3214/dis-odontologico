@@ -155,11 +155,13 @@ export async function allBookings(branchId: string): Promise<{ items: Booking[];
 }
 
 export async function availability(branchId: string, professionalId: string, date: string, duration: number): Promise<Availability> {
-  return request<Availability>(`/availability/${query({ branch: branchId, professional: professionalId, date, duration, step: 15 })}`)
+  const data = await agendaDay(branchId, professionalId, date, duration)
+  return {total_slots:data.total_slots,
+    slots:data.slots.filter(s=>s.status==='available').map(s=>({start_at:s.start_at,end_at:s.end_at,start_time:s.start_time,end_time:s.end_time}))}
 }
 
 export async function createBooking(payload: {
-  branch: string; professional: string; patient: string; start_at: string; end_at: string; administrative_note: string
+  branch: string; professional: string; patient: string; start_at: string; end_at: string; administrative_note: string; chair?: string; hold_token?: string
 }): Promise<Booking> {
   return request<Booking>('/bookings/', { method: 'POST', body: JSON.stringify(payload) })
 }
@@ -174,9 +176,9 @@ export async function cancelBooking(id: string, cancellationReason: string): Pro
   })
 }
 
-export async function rescheduleBooking(id: string, start_at: string, end_at: string): Promise<Booking> {
+export async function rescheduleBooking(id: string, start_at: string, end_at: string, chair?: string, hold_token?: string): Promise<Booking> {
   return request<Booking>(`/bookings/${id}/`, {
-    method: 'PATCH', body: JSON.stringify({ start_at, end_at }),
+    method: 'PATCH', body: JSON.stringify({ start_at, end_at, chair, hold_token }),
   })
 }
 
@@ -491,4 +493,85 @@ export function cashRegisterPayment(payload: {branch:string;estimate_id:string;a
 }
 export function cashVoidPayment(branch: string, payment: string, reason: string): Promise<CashPayment> {
   return request<CashPayment>(`/cash/payments/${payment}/void/`, {method:'POST',body:JSON.stringify({branch,reason})})
+}
+
+
+// Administración 1.2: sillones opcionales, agenda visual y retenciones de cinco minutos.
+export type AgendaChair = { id: string; branch: string; name: string; is_active: boolean }
+export type AgendaAssignment = {
+  id: string; chair: string; professional: string; weekday: number;
+  start_time: string; end_time: string; valid_from: string; valid_until: string | null; is_active: boolean
+}
+export type AgendaSlot = {
+  start_at: string; end_at: string; start_time: string; end_time: string;
+  status: 'available' | 'held' | 'blocked'; chairs: Array<{id: string; name: string}>
+}
+export type AgendaDay = { date: string; status: 'off' | 'blocked' | 'available'; free_slots: number }
+export type AgendaHold = {
+  token: string; expires_at: string; start_at: string; end_at: string; chair: string | null
+}
+export async function agendaDay(branch: string, professional: string, date: string, duration: number, booking?: string): Promise<{
+  date: string; has_schedule: boolean; chairs_enabled: boolean; slots: AgendaSlot[]; total_slots: number
+}> {
+  return request(`/agenda-resources/availability/${query({ branch, professional, date, duration, booking })}`)
+}
+export async function agendaMonth(branch: string, professional: string, month: string, duration: number, booking?: string): Promise<{days: AgendaDay[]}> {
+  return request(`/agenda-resources/month/${query({ branch, professional, month, duration, booking })}`)
+}
+export async function agendaCreateHold(body: {
+  branch: string; professional: string; start_at: string; end_at: string; chair?: string; booking?: string
+}): Promise<AgendaHold> {
+  return request('/agenda-resources/holds/', { method:'POST', body:JSON.stringify(body) })
+}
+export async function agendaReleaseHold(token: string): Promise<void> {
+  await request(`/agenda-resources/holds/${token}/`, { method:'DELETE' })
+}
+export async function agendaSettings(branch: string): Promise<{branch:string;use_chairs:boolean;can_edit:boolean}> {
+  return request(`/agenda-resources/settings/${query({branch})}`)
+}
+export async function agendaUpdateSettings(branch: string, use_chairs: boolean) {
+  return request<{branch:string;use_chairs:boolean}>('/agenda-resources/settings/', {
+    method:'PATCH',body:JSON.stringify({branch,use_chairs}),
+  })
+}
+export async function agendaChairs(branch: string): Promise<AgendaChair[]> {
+  return request(`/agenda-resources/chairs/${query({branch})}`)
+}
+export async function agendaCreateChair(branch: string, name: string): Promise<AgendaChair> {
+  return request('/agenda-resources/chairs/', {method:'POST',body:JSON.stringify({branch,name})})
+}
+export async function agendaUpdateChair(id: string, payload: {name?:string;is_active?:boolean}): Promise<AgendaChair> {
+  return request(`/agenda-resources/chairs/${id}/`, {method:'PATCH',body:JSON.stringify(payload)})
+}
+export async function agendaAssignments(branch: string): Promise<AgendaAssignment[]> {
+  return request(`/agenda-resources/assignments/${query({branch})}`)
+}
+export async function agendaCreateAssignment(body: {
+  branch: string; chair: string; professional: string; weekday: number;
+  start_time: string; end_time: string; valid_from: string; valid_until: string | null
+}): Promise<AgendaAssignment> {
+  return request('/agenda-resources/assignments/', {method:'POST',body:JSON.stringify(body)})
+}
+export async function agendaDeleteAssignment(id: string): Promise<void> {
+  await request(`/agenda-resources/assignments/${id}/`, {method:'DELETE'})
+}
+export async function agendaMySchedules(branch: string): Promise<Pick<ProfessionalSchedule,'id'|'weekday'|'start_time'|'end_time'|'valid_from'|'valid_until'|'is_active'>[]> {
+  return request(`/agenda-resources/my-schedules/${query({branch})}`)
+}
+
+// Presupuestos 1.1: catálogo vigente para paciente y sucursal autorizados.
+export type EstimateTariffOption = {
+  id: string; service_id: string; service_code: string; service_name: string;
+  price_clp: number; valid_from: string; valid_until: string | null
+}
+export function estimateCatalogTariffs(branchId: string, patientId: string): Promise<{
+  as_of: string; results: EstimateTariffOption[]
+}> {
+  return request<{as_of: string; results: EstimateTariffOption[]}>(estimatePath(branchId, patientId, 'tariffs/'))
+}
+export function applyEstimateTariff(branchId: string, patientId: string,
+  estimateId: string, expected_version: number, line_id: string, tariff_id: string): Promise<Estimate> {
+  return request<Estimate>(estimatePath(branchId, patientId, `${estimateId}/apply-tariff/`), {
+    method: 'POST', body: JSON.stringify({expected_version, line_id, tariff_id}),
+  })
 }

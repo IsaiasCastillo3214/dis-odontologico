@@ -10,6 +10,7 @@ import type {
   AdminProfessionalPayload, AdminServicePayload, AdminTariffPayload,
 } from '../types'
 import Modal from './Modal'
+import ProfessionalAgendaEditor, {type AgendaDraft} from './ProfessionalAgendaEditor'
 
 export type CatalogTab = 'professionals' | 'specialties' | 'services' | 'tariffs'
 
@@ -64,6 +65,7 @@ export default function AdminCatalogWorkspace({tab, organizationId, branches, is
   const [editor, setEditor] = useState<ModalMode>(null)
   const [proForm, setProForm] = useState<AdminProfessionalPayload>(blankProfessional(organizationId))
   const [proRecord, setProRecord] = useState<AdminProfessional | null>(null)
+  const [agendaDraft, setAgendaDraft] = useState<AgendaDraft[]>([])
   const [proActive, setProActive] = useState(true)
   const [specialtyForm, setSpecialtyForm] = useState({id: '', code: '', name: '', description: '', is_active: true})
   const [serviceForm, setServiceForm] = useState<AdminServicePayload>(blankService(organizationId))
@@ -112,7 +114,7 @@ export default function AdminCatalogWorkspace({tab, organizationId, branches, is
     const first = pros.find(p => !p.professional_id)
     form.user = first?.user_id || ''
     form.branches = branches.filter(b => b.is_active).slice(0, 1).map(b => b.id)
-    setProForm(form); setProRecord(null); setProActive(true); setEditor('professional')
+    setProForm(form); setAgendaDraft([]); setProRecord(null); setProActive(true); setEditor('professional')
   }
   function editProfessional(p: AdminProfessional) {
     setProRecord(p)
@@ -120,7 +122,7 @@ export default function AdminCatalogWorkspace({tab, organizationId, branches, is
       profession: p.profession, registration_number: p.registration_number,
       specialties: [...p.specialties], branches: [...p.branches],
       all_branches_access: p.all_branches_access})
-    setProActive(p.is_active); setEditor('professional')
+    setProActive(p.is_active); setAgendaDraft([]); setEditor('professional')
   }
   function editSpecialty(p?: AdminSpecialty) {
     setSpecialtyForm(p ? {...p} : {id: '', code: '', name: '', description: '', is_active: true})
@@ -172,7 +174,21 @@ export default function AdminCatalogWorkspace({tab, organizationId, branches, is
               all_branches_access: proForm.all_branches_access, is_active: proActive,
             })
         } else {
-          await api.catalogCreateProfessional(proForm)
+          if (agendaDraft.some(row => !proForm.all_branches_access && !proForm.branches.includes(row.branch))) {
+            throw new Error('La agenda contiene jornadas de una sucursal que ya no está asignada al profesional.')
+          }
+          const created = await api.catalogCreateProfessional(proForm)
+          if (agendaDraft.length && created.professional_id) {
+            try {
+              for (const row of agendaDraft) {
+                await api.createSchedule({branch:row.branch,professional:created.professional_id,
+                  weekday:row.weekday,start_time:row.start_time,end_time:row.end_time,
+                  valid_from:row.valid_from,valid_until:row.valid_until||null,is_active:true})
+              }
+            } catch (agendaError) {
+              throw new Error(`Perfil profesional creado, pero no se pudo guardar toda la agenda. Reabre el perfil y revisa las jornadas. ${errorText(agendaError)}`)
+            }
+          }
         }
       } else if (editor === 'specialty') {
         if (specialtyForm.id) {
@@ -300,8 +316,11 @@ export default function AdminCatalogWorkspace({tab, organizationId, branches, is
             <label className="adm-switch"><input type="checkbox" checked={proForm.all_branches_access} onChange={e => setProForm(f => ({...f, all_branches_access:e.target.checked}))}/> Todas las sucursales de la clínica</label>
             {!proForm.all_branches_access && <div className="adm-check-grid">{branches.filter(b => b.is_active || proForm.branches.includes(b.id)).map(b => <label className="adm-check" key={b.id}><input type="checkbox" checked={proForm.branches.includes(b.id)} onChange={() => toggleBranch(b.id)}/><span>{b.name}</span></label>)}</div>}
           </div>
+          <ProfessionalAgendaEditor professionalId={proRecord?.professional_id} branches={branches}
+            allowedBranches={proForm.all_branches_access ? branches.map(b=>b.id) : proForm.branches}
+            draft={agendaDraft} onDraftChange={setAgendaDraft} disabled={saving}/>
         </>}
-        {editor === 'specialty' && <div className="adm-form-grid"><Input label="Código" required disabled={Boolean(specialtyForm.id)} value={specialtyForm.code} onChange={v => setSpecialtyForm(f => ({...f,code:v}))} maxLength={32}/>
+        {editor === 'specialty'  && <div className="adm-form-grid"><Input label="Código" required disabled={Boolean(specialtyForm.id)} value={specialtyForm.code} onChange={v => setSpecialtyForm(f => ({...f,code:v}))} maxLength={32}/>
           <Input label="Nombre" required value={specialtyForm.name} onChange={v => setSpecialtyForm(f => ({...f,name:v}))}/>
           <Input label="Descripción" value={specialtyForm.description} maxLength={300} onChange={v => setSpecialtyForm(f => ({...f,description:v}))}/>
           {specialtyForm.id && <label className="adm-switch"><input type="checkbox" checked={specialtyForm.is_active} onChange={e => setSpecialtyForm(f => ({...f,is_active:e.target.checked}))}/> Especialidad activa</label>}</div>}

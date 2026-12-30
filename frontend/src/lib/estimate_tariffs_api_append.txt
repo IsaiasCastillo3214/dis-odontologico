@@ -1,0 +1,17 @@
+
+// Presupuestos 1.1: catálogo vigente para paciente y sucursal autorizados.
+export type EstimateTariffOption = {
+  id: string; service_id: string; service_code: string; service_name: string;
+  price_clp: number; valid_from: string; valid_until: string | null
+}
+export function estimateCatalogTariffs(branchId: string, patientId: string): Promise<{
+  as_of: string; results: EstimateTariffOption[]
+}> {
+  return request<{as_of: string; results: EstimateTariffOption[]}>(estimatePath(branchId, patientId, 'tariffs/'))
+}
+export function applyEstimateTariff(branchId: string, patientId: string,
+  estimateId: string, expected_version: number, line_id: string, tariff_id: string): Promise<Estimate> {
+  return request<Estimate>(estimatePath(branchId, patientId, `${estimateId}/apply-tariff/`), {
+    method: 'POST', body: JSON.stringify({expected_version, line_id, tariff_id}),
+  })
+}

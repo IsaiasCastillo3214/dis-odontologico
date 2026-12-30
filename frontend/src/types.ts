@@ -1,4 +1,4 @@
-export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'clinical' | 'administration' | 'cash'
+export type View = 'dashboard' | 'agenda' | 'flow' | 'patients' | 'schedules' | 'my-schedule' | 'clinical' | 'administration' | 'cash'
 
 export type AuthUser = {
   id: string
@@ -80,6 +80,8 @@ export type Booking = {
   start_at: string
   end_at: string
   status: BookingStatus
+  chair?: string | null
+  chair_name?: string | null
   status_name: string
   administrative_note: string
   cancellation_reason: string

@@ -15,11 +15,21 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     organization = serializers.UUIDField(source="branch.organization_id", read_only=True)
     status_name = serializers.CharField(source="get_status_display", read_only=True)
+    chair = serializers.SerializerMethodField()
+    chair_name = serializers.SerializerMethodField()
+
+    def get_chair(self, obj):
+        allocation = getattr(obj, 'chair_allocation', None)
+        return str(allocation.chair_id) if allocation and allocation.is_active else None
+
+    def get_chair_name(self, obj):
+        allocation = getattr(obj, 'chair_allocation', None)
+        return allocation.chair.name if allocation and allocation.is_active else None
 
     class Meta:
         model = Appointment
         fields = (
-            "id", "branch", "branch_name", "organization", "professional",
+            "id", "branch", "branch_name", "organization", "chair", "chair_name", "professional",
             "professional_name", "patient", "patient_name", "start_at", "end_at",
             "status", "status_name", "administrative_note", "cancellation_reason",
             "arrived_at", "waiting_at", "started_at", "completed_at", "no_show_at",

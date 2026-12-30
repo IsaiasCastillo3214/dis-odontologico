@@ -5,6 +5,7 @@ import {
   ShieldCheck, Tag, Wallet, X, CircleDollarSign, LockKeyhole, Send,
 } from 'lucide-react'
 import * as api from '../lib/api'
+import '../estimate_tariff_styles.css'
 import type { Estimate, EstimateDraft, EstimateLine, EstimateStatus, TreatmentPlanEntry } from '../types'
 
 const labelStatus: Record<EstimateStatus, string> = {
@@ -83,6 +84,10 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
   const [decisionMethod, setDecisionMethod] = useState('IN_PERSON')
   const [decisionReference, setDecisionReference] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [tariffOptions, setTariffOptions] = useState<api.EstimateTariffOption[]>([])
+  const [tariffSelection, setTariffSelection] = useState<Record<string, string>>({})
+  const [tariffLoading, setTariffLoading] = useState(false)
+  const [tariffError, setTariffError] = useState('')
 
   const selected = list.find(x => x.id === selectedId) || null
   const eligiblePlans = plans.filter(p => ['DRAFT', 'ACTIVE'].includes(p.status) && p.items.some(x => ['PENDING', 'IN_PROGRESS'].includes(x.status)))
@@ -100,6 +105,18 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
   const canIssue = !!selected && selected.status === 'DRAFT' && !dirty &&
     selected.lines.length > 0 && selected.lines.every(x => x.unit_price > 0) &&
     selected.total > 0 && selected.valid_until >= new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+
+  const reloadTariffs = useCallback(async () => {
+    setTariffLoading(true); setTariffError('')
+    try {
+      const response = await api.estimateCatalogTariffs(branchId, patientId)
+      setTariffOptions(response.results)
+    } catch (err) {
+      setTariffOptions([])
+      setTariffError(errorText(err))
+    } finally { setTariffLoading(false) }
+  }, [branchId, patientId])
+  useEffect(() => { void reloadTariffs() }, [reloadTariffs])
 
   const load = useCallback(async (preferred?: string) => {
     setLoading(true); setError('')
@@ -120,6 +137,7 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
   useEffect(() => {
     setDraft(selected ? fromEstimate(selected) : null)
     setHistoryOpen(false)
+    setTariffSelection({})
   }, [selected?.id, selected?.version])
 
   async function create(e: FormEvent) {
@@ -166,6 +184,27 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
     finally { setBusy(false) }
   }
 
+  async function applyTariff(lineId: string) {
+    if (!selected || selected.status !== 'DRAFT' || busy) return
+    const tariffId = tariffSelection[lineId]
+    if (!tariffId) return
+    if (dirty) {
+      setError('Guarda primero los cambios pendientes antes de aplicar un arancel.')
+      return
+    }
+    setBusy(true); setError(''); setSuccess('')
+    try {
+      const updated = await api.applyEstimateTariff(
+        branchId, patientId, selected.id, selected.version, lineId, tariffId)
+      setList(old => old.map(x => x.id === updated.id ? updated : x))
+      setDraft(fromEstimate(updated))
+      setSuccess('Arancel vigente aplicado y registrado en el historial del presupuesto.')
+    } catch (err) {
+      setError(err instanceof api.ApiError && err.status === 409 ?
+        `${errorText(err)} Actualiza el presupuesto antes de continuar.` : errorText(err))
+    } finally { setBusy(false) }
+  }
+
   const updateLine = (id: string, values: Partial<DraftLine>) =>
     setDraft(old => old ? { ...old, lines: old.lines.map(x => x.id === id ? { ...x, ...values } : x) } : old)
 
@@ -184,6 +223,7 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
       <button className="btn btn-secondary" type="button" disabled={busy || loading} onClick={() => {
         if (dirty && !window.confirm('Hay cambios sin guardar. ¿Actualizar de todos modos?')) return
         void load(selectedId)
+        void reloadTariffs()
       }}><RefreshCw size={16}/> Actualizar</button>
     </header>
     {error && <div role="alert" className="es-alert es-alert-error"><AlertCircle size={18}/>{error}</div>}
@@ -234,12 +274,29 @@ export default function EstimateWorkspace({ branchId, branchName, patientId, pat
             </div><button className="btn btn-secondary" type="button" onClick={() => window.print()} disabled={selected.status === 'DRAFT'}><Printer size={16}/> Imprimir / PDF</button></div>
 
             <form onSubmit={e => void saveDraft(e)}>
-              <div className="es-section-title"><div><h5>Detalle de procedimientos</h5><p>Precios unitarios finales expresados en pesos chilenos. No se completan automáticamente.</p></div><Tag size={19}/></div>
+              <div className="es-section-title"><div><h5>Detalle de procedimientos</h5><p>Precios en CLP. Puedes aplicarlos desde el arancel vigente de la sucursal o ingresarlos manualmente.</p></div><Tag size={19}/></div>
+              {selected.status === 'DRAFT' && <div className="es-tariff-note">
+                <Info size={15}/><span>Elige una prestación para cada procedimiento. No se asigna por nombre automáticamente. El precio queda guardado como valor histórico.</span>
+                {tariffLoading && <LoaderCircle size={15} className="spin"/>}
+              </div>}
+              {selected.status === 'DRAFT' && tariffError && <div className="es-tariff-warning" role="alert">No se pudo consultar el catálogo: {tariffError}</div>}
+
               <div className="es-table-wrap"><table className="es-table"><thead><tr><th>Procedimiento</th><th>Unidades</th><th>Valor unitario</th><th>Subtotal</th></tr></thead>
                 <tbody>{selected.lines.map((item, index) => {
                   const current = draft.lines.find(x => x.id === item.id) || item
                   return <tr key={item.id}><td><strong>{String(index+1).padStart(2,'0')}. {item.description}</strong>
-                    <small>{item.tooth_code ? `Pieza ${item.tooth_code} · ` : ''}Desde plan de tratamiento</small></td>
+                    <small>{item.tooth_code ? `Pieza ${item.tooth_code} · ` : ''}Desde plan de tratamiento</small>
+                    {selected.status === 'DRAFT' && <div className="es-tariff-row">
+                      <select aria-label={`Prestación para ${item.description}`} value={tariffSelection[item.id] || ''}
+                        disabled={busy || tariffLoading || !tariffOptions.length}
+                        onChange={e => setTariffSelection(old => ({...old, [item.id]: e.target.value}))}>
+                        <option value="">{tariffLoading ? 'Cargando aranceles…' : tariffOptions.length ? 'Seleccionar prestación' : 'Sin arancel vigente'}</option>
+                        {tariffOptions.map(t => <option key={t.id} value={t.id}>{t.service_code} · {t.service_name} — {money(t.price_clp)}</option>)}
+                      </select>
+                      <button type="button" className="btn btn-secondary btn-small" disabled={busy || !tariffSelection[item.id] || dirty}
+                        onClick={() => void applyTariff(item.id)}>Aplicar arancel</button>
+                    </div>}
+                    </td>
                     <td><input type="number" min={1} max={50} step={1} className="es-input-small" value={current.quantity}
                       aria-label={`Unidades: ${item.description}`} disabled={selected.status !== 'DRAFT' || busy}
                       onChange={e => updateLine(item.id, {quantity: Number(e.target.value)})}/></td>
